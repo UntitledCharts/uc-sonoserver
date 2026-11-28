@@ -59,7 +59,7 @@ class Banner:
             except (BackendError, aiohttp.ClientError, asyncio.TimeoutError) as error:
                 logger.warning("couldn't fetch the server banner: %s", error)
             else:
-                banner = assets.banner
+                banner = assets.sonolus_banner
                 self._value = Srl(hash=banner.hash, url=banner.url) if banner else None
             self._fetched_at = time.monotonic()
             return self._value

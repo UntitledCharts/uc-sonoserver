@@ -48,10 +48,10 @@ class SiteAssets(BackendModel):
     """Shared site images served from storage.
 
     Attributes:
-        banner: Server banner.
+        sonolus_banner: Server banner cropped to a 6:1 strip for Sonolus.
     """
 
-    banner: FileRef | None = None
+    sonolus_banner: FileRef | None = None
 
 
 class AccountSummary(BackendModel):
