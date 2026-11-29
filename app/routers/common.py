@@ -167,30 +167,36 @@ def require_session(state: RequestState) -> str:
     return state.session
 
 
-def parse_values(values: str) -> dict[str, str]:
+def parse_values(values: str, keep_blank: frozenset[str] = frozenset()) -> dict[str, str]:
     """Parse submitted form values, keeping the first value and dropping blanks.
 
     Args:
         values: Query-string encoded form values.
+        keep_blank: Fields kept when submitted blank, where blank means something.
 
     Returns:
         dict[str, str]: The values.
     """
-    return {key: items[0] for key, items in parse_qs(values).items()}
+    return {
+        key: items[0]
+        for key, items in parse_qs(values, keep_blank_values=True).items()
+        if items[0] or key in keep_blank
+    }
 
 
-def parse_form(model: type[FormT], values: str) -> FormT:
+def parse_form(model: type[FormT], values: str, keep_blank: frozenset[str] = frozenset()) -> FormT:
     """Parse submitted form values into a model.
 
     Args:
         model: Form model.
         values: Query-string encoded form values.
+        keep_blank: Fields kept when submitted blank, where blank means something.
 
     Returns:
         FormT: The form, a 400 error when it is malformed.
     """
     try:
-        return model.model_validate(parse_values(values))
+        return model.model_validate(parse_values(values, keep_blank))
     except ValidationError:
         raise SonolusError(400) from None
 

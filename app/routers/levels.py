@@ -455,7 +455,11 @@ async def levels_list(
         if tier_filter is not None:
             query.append(("chart_tier", tier_filter))
     else:
-        tags = await known_tags(context) if tags_include or tags_exclude else []
+        tags = (
+            await backend(context.backend.official_tags(), Site.DETAIL, loc)
+            if tags_include or tags_exclude
+            else []
+        )
         values: dict[str, QueryValue | None] = {
             "page": 0 if sort_by == "random" else page,
             "chart_tier": tier_filter,
@@ -953,7 +957,7 @@ async def level_submit(
     """
     loc = state.loc
     session = require_session(state)
-    form = parse_form(LevelAction, body.values)
+    form = parse_form(LevelAction, body.values, frozenset({"notice"}))
     prefix = context.config.sonolus.chart_prefix
     client = context.backend
     match form.type:

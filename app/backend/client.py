@@ -256,14 +256,19 @@ class BackendClient:
         return CHART_LIST.validate_json(body)
 
     async def official_tags(self) -> list[OfficialTag]:
-        """List the official tags, cached for a few minutes.
+        """List the official tags, cached for a few minutes, the stale list when a refresh fails.
 
         Returns:
             list[OfficialTag]: The tags, warning tags first.
         """
         if self._tags is not None and time.monotonic() - self._tags[0] < TAGS_CACHE_SECONDS:
             return self._tags[1]
-        tags = TAG_LIST.validate_json(await self._request("GET", "/v1/tags"))
+        try:
+            tags = TAG_LIST.validate_json(await self._request("GET", "/v1/tags"))
+        except (BackendError, aiohttp.ClientError, TimeoutError, ValueError):
+            if self._tags is None:
+                raise
+            return self._tags[1]
         self._tags = (time.monotonic(), tags)
         return tags
 
