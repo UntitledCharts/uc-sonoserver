@@ -216,7 +216,6 @@ class SearchConstants(_Section):
         author_limit: Longest author filter.
         description_limit: Longest description filter.
         artists_limit: Longest artists filter.
-        tags_limit: Longest tags filter.
         min_rating: Lowest rating slider value.
         max_rating: Highest rating slider value.
         max_count: Highest likes and comments slider value.
@@ -228,7 +227,6 @@ class SearchConstants(_Section):
     author_limit: int
     description_limit: int
     artists_limit: int
-    tags_limit: int
     min_rating: int
     max_rating: int
     max_count: int
@@ -240,12 +238,14 @@ class ModerationConstants(_Section):
 
     Attributes:
         comment_limit: Longest comment text.
+        notice_limit: Longest moderator notice.
         rerate_limit: Longest rating text in the rerate form.
         rerate_bound: Ratings must be between minus this and this, inclusive.
         rerate_max_decimals: Most decimal places a new rating may have.
     """
 
     comment_limit: int
+    notice_limit: int
     rerate_limit: int
     rerate_bound: int
     rerate_max_decimals: int

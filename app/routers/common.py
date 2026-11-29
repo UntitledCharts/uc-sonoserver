@@ -1,3 +1,4 @@
+import json
 import logging
 from collections.abc import Awaitable
 from typing import Literal, TypeVar
@@ -8,6 +9,7 @@ from fastapi import Response
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.backend.client import BackendError
+from app.backend.models import OfficialTag
 from app.backend.error_text import Site, invalid_chart_id, to_sonolus_error
 from app.context import AppContext
 from app.errors import SonolusError
@@ -23,6 +25,8 @@ from app.sonolus_core import (
     PostItem,
     ReplayItem,
     ServerItemSectionTyped,
+    ServerMultiOption,
+    ServerMultiOptionValue,
     ServerSelectOption,
     ServerSelectOptionValue,
     ServerSliderOption,
@@ -257,9 +261,15 @@ def text_option(
 
 
 def text_area_option(
-    query: str, name: str, placeholder: str, limit: int, required: bool
+    query: str,
+    name: str,
+    placeholder: str,
+    limit: int,
+    required: bool,
+    default: str = "",
+    description: str | None = None,
 ) -> ServerTextAreaOption:
-    """Build an empty text area option.
+    """Build a text area option.
 
     Args:
         query: Query key.
@@ -267,6 +277,8 @@ def text_area_option(
         placeholder: Placeholder text.
         limit: Longest value.
         required: Whether a value is required.
+        default: Prefilled value.
+        description: Shown description.
 
     Returns:
         ServerTextAreaOption: The option.
@@ -274,9 +286,10 @@ def text_area_option(
     return ServerTextAreaOption(
         query=query,
         name=name,
+        description=description,
         required=required,
         type="textArea",
-        def_="",
+        def_=default,
         placeholder=placeholder,
         limit=limit,
         shortcuts=[],
@@ -370,6 +383,96 @@ def select_option(
         def_=default,
         values=[ServerSelectOptionValue(name=value, title=title) for value, title in values],
     )
+
+
+def multi_option(
+    query: str,
+    name: str,
+    values: list[tuple[str, str]],
+    selected: frozenset[str] = frozenset(),
+    description: str | None = None,
+) -> ServerMultiOption:
+    """Build a multi-select option.
+
+    Args:
+        query: Query key.
+        name: Shown name.
+        values: Value names and titles.
+        selected: Value names selected by default.
+        description: Shown description.
+
+    Returns:
+        ServerMultiOption: The option.
+    """
+    return ServerMultiOption.model_validate(
+        {
+            "query": query,
+            "name": name,
+            "description": description,
+            "required": False,
+            "type": "multi",
+            "def": [value in selected for value, _ in values],
+            "values": [ServerMultiOptionValue(name=value, title=title) for value, title in values],
+        }
+    )
+
+
+def tag_names(raw: str | None, tags: list[OfficialTag]) -> list[str]:
+    """Read the official tags a multi option selected.
+
+    Args:
+        raw: Comma-separated value names sent by Sonolus.
+        tags: Official tags; names not among them are dropped.
+
+    Returns:
+        list[str]: The selected tags, without repeats.
+    """
+    known = {tag.tag for tag in tags}
+    return list(dict.fromkeys(name for name in (raw or "").split(",") if name in known))
+
+
+def tag_query(include: list[str], exclude: list[str]) -> str | None:
+    """Build the backend's JSON tag expression: every included tag and none of the excluded ones.
+
+    Args:
+        include: Tags charts must have.
+        exclude: Tags charts must not have.
+
+    Returns:
+        str | None: The expression, None when nothing is selected.
+    """
+    parts: list[dict[str, object]] = [{"tag": tag} for tag in include]
+    for tag in exclude:
+        parts.append({"not": {"tag": tag}})
+    if not parts:
+        return None
+    return json.dumps(parts[0] if len(parts) == 1 else {"and": parts}, separators=(",", ":"))
+
+
+def tag_options(
+    loc: Loc,
+    tags: list[OfficialTag],
+    include: frozenset[str] = frozenset(),
+    exclude: frozenset[str] = frozenset(),
+) -> list[ServerMultiOption]:
+    """Build the must-include and must-not-include tag options, none without official tags.
+
+    Args:
+        loc: Player locale.
+        tags: Official tags.
+        include: Tags selected to include.
+        exclude: Tags selected to exclude.
+
+    Returns:
+        list[ServerMultiOption]: The options.
+    """
+    if not tags:
+        return []
+    values = [(tag.tag, loc.tag_name(tag)) for tag in tags]
+    return [
+        multi_option("tags_include", loc.search.MUST_INCLUDE_TAGS, values, include),
+        multi_option("tags_exclude", loc.search.MUST_NOT_INCLUDE_TAGS, values, exclude),
+    ]
 
 
 def staff_pick_values(loc: Loc, with_default: bool) -> list[tuple[str, str]]:

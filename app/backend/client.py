@@ -1,4 +1,5 @@
 import json
+import time
 from collections.abc import Mapping, Sequence
 from typing import Any, TypeVar
 from urllib.parse import quote
@@ -18,6 +19,7 @@ from app.backend.models import (
     NewSession,
     Notification,
     NotificationPage,
+    OfficialTag,
     Page,
     Profile,
     PromotionServe,
@@ -31,6 +33,8 @@ QueryValue = str | int | float | bool
 Query = Sequence[tuple[str, QueryValue]] | Mapping[str, QueryValue | None]
 
 CHART_LIST = TypeAdapter(list[Chart])
+TAG_LIST = TypeAdapter(list[OfficialTag])
+TAGS_CACHE_SECONDS = 300.0
 GLOBAL_RECORD_LIST = TypeAdapter(list[GlobalRecord])
 
 SONOSERVER_KEY_HEADER = "X-SonoServer-Key"
@@ -103,6 +107,7 @@ class BackendClient:
         _http: Shared aiohttp session.
         _base_url: Backend base URL.
         _sonoserver_key: Value of the X-SonoServer-Key header.
+        _tags: Official tags and when they were fetched, None before the first fetch.
     """
 
     def __init__(self, http: aiohttp.ClientSession, base_url: str, sonoserver_key: str) -> None:
@@ -116,6 +121,7 @@ class BackendClient:
         self._http = http
         self._base_url = base_url.rstrip("/")
         self._sonoserver_key = sonoserver_key
+        self._tags: tuple[float, list[OfficialTag]] | None = None
 
     async def _request(
         self,
@@ -231,12 +237,12 @@ class BackendClient:
         body = await self._request("GET", "/v1/charts", session=session, query=query)
         return Page[Chart].model_validate_json(body)
 
-    async def random_charts(self, session: str | None, staff_pick: bool | None) -> list[Chart]:
+    async def random_charts(self, session: str | None, chart_tier: int | None) -> list[Chart]:
         """Pick random public charts.
 
         Args:
             session: Player session.
-            staff_pick: Only picked or unpicked charts, None for both.
+            chart_tier: Only charts of this staff tier, None for any.
 
         Returns:
             list[Chart]: The charts.
@@ -245,9 +251,21 @@ class BackendClient:
             "GET",
             "/v1/charts/random",
             session=session,
-            query={"staff_pick": staff_pick},
+            query={"chart_tier": chart_tier},
         )
         return CHART_LIST.validate_json(body)
+
+    async def official_tags(self) -> list[OfficialTag]:
+        """List the official tags, cached for a few minutes.
+
+        Returns:
+            list[OfficialTag]: The tags, warning tags first.
+        """
+        if self._tags is not None and time.monotonic() - self._tags[0] < TAGS_CACHE_SECONDS:
+            return self._tags[1]
+        tags = TAG_LIST.validate_json(await self._request("GET", "/v1/tags"))
+        self._tags = (time.monotonic(), tags)
+        return tags
 
     async def set_like(self, session: str | None, chart_id: str, liked: bool) -> None:
         """Like or unlike a chart.
@@ -282,7 +300,12 @@ class BackendClient:
         await self._request("POST", f"/v1/charts/{segment(chart_id)}/restore", session=session)
 
     async def set_visibility(
-        self, session: str | None, chart_id: str, status: str, force: bool = False
+        self,
+        session: str | None,
+        chart_id: str,
+        status: str,
+        force: bool = False,
+        notice: str | None = None,
     ) -> None:
         """Change a chart's visibility.
 
@@ -291,42 +314,43 @@ class BackendClient:
             chart_id: Validated chart id.
             status: PUBLIC, UNLISTED or PRIVATE.
             force: Make it public without a preview, as staff.
+            notice: Moderator notice to set, blank to clear it, None to keep it.
         """
+        body: dict[str, object] = {"status": status, "force": force}
+        if notice is not None:
+            body["notice"] = notice
         await self._request(
             "PUT",
             f"/v1/charts/{segment(chart_id)}/visibility",
             session=session,
-            json_body={"status": status, "force": force},
+            json_body=body,
         )
 
     async def set_rating(self, session: str | None, chart_id: str, rating: float) -> None:
-        """Change a chart's rating as staff.
+        """Change a chart's rating as staff, through a metadata edit.
 
         Args:
             session: Player session.
             chart_id: Validated chart id.
             rating: New rating.
         """
-        await self._request(
-            "PUT",
-            f"/v1/charts/{segment(chart_id)}/rating",
-            session=session,
-            json_body={"rating": rating},
-        )
+        form = aiohttp.FormData()
+        form.add_field("data", json.dumps({"rating": rating}))
+        await self._request("PATCH", f"/v1/charts/{segment(chart_id)}", session=session, data=form)
 
-    async def set_staff_pick(self, session: str | None, chart_id: str, value: bool) -> None:
-        """Staff pick or unpick a chart.
+    async def set_chart_tier(self, session: str | None, chart_id: str, tier: int) -> None:
+        """Set a chart's staff tier, such as staff picking it.
 
         Args:
             session: Player session.
             chart_id: Validated chart id.
-            value: New flag.
+            tier: 0 not picked, 1 staff pick.
         """
         await self._request(
             "PUT",
-            f"/v1/charts/{segment(chart_id)}/staff-pick",
+            f"/v1/charts/{segment(chart_id)}/tier",
             session=session,
-            json_body={"value": value},
+            json_body={"tier": tier},
         )
 
     async def comments(self, session: str | None, chart_id: str, page: int) -> CommentPage:

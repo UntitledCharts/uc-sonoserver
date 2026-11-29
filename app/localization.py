@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from app.backend.models import OfficialTag
+
 SUPPORTED_LOCALES = (
     "el",
     "en",
@@ -528,13 +530,22 @@ class SearchTexts(_Group):
         return self._get("MAX_COMMENTS")
 
     @property
-    def TAGS_COMMA_SEPARATED(self) -> str:
-        """The ``TAGS_COMMA_SEPARATED`` text.
+    def MUST_INCLUDE_TAGS(self) -> str:
+        """The ``MUST_INCLUDE_TAGS`` text.
 
         Returns:
             str: The localized text.
         """
-        return self._get("TAGS_COMMA_SEPARATED")
+        return self._get("MUST_INCLUDE_TAGS")
+
+    @property
+    def MUST_NOT_INCLUDE_TAGS(self) -> str:
+        """The ``MUST_NOT_INCLUDE_TAGS`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("MUST_NOT_INCLUDE_TAGS")
 
     @property
     def ENTER_TEXT(self) -> str:
@@ -544,15 +555,6 @@ class SearchTexts(_Group):
             str: The localized text.
         """
         return self._get("ENTER_TEXT")
-
-    @property
-    def ENTER_TAGS(self) -> str:
-        """The ``ENTER_TAGS`` text.
-
-        Returns:
-            str: The localized text.
-        """
-        return self._get("ENTER_TAGS")
 
     @property
     def SORT_BY(self) -> str:
@@ -1186,6 +1188,97 @@ class Loc(_Group):
             str: The localized text.
         """
         return self._get("make_public_preview_required")
+
+    @property
+    def make_public_confirm_tags(self) -> str:
+        """The ``make_public_confirm_tags`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("make_public_confirm_tags")
+
+    @property
+    def make_public_confirm_notice(self) -> str:
+        """The ``make_public_confirm_notice`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("make_public_confirm_notice")
+
+    @property
+    def notice_option(self) -> str:
+        """The ``notice_option`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("notice_option")
+
+    @property
+    def notice_not_public(self) -> str:
+        """The ``notice_not_public`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("notice_not_public")
+
+    @property
+    def notice_option_desc(self) -> str:
+        """The ``notice_option_desc`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("notice_option_desc")
+
+    @property
+    def notice_option_placeholder(self) -> str:
+        """The ``notice_option_placeholder`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("notice_option_placeholder")
+
+    @property
+    def make_public_difficulty_required(self) -> str:
+        """The ``make_public_difficulty_required`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("make_public_difficulty_required")
+
+    @property
+    def custom_tags(self) -> str:
+        """The ``custom_tags`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("custom_tags")
+
+    def tag_name(self, tag: OfficialTag) -> str:
+        """The name of an official tag: Sonolus's own text when it has one, else its translation.
+
+        Args:
+            tag: The tag.
+
+        Returns:
+            str: The name, or the tag itself when no locale names it.
+        """
+        if tag.sonolus_server_translation:
+            return tag.sonolus_server_translation
+        for mapping in (self._data, self._default):
+            node: Any = mapping
+            for part in tag.name_key.split("."):
+                node = node.get(part) if isinstance(node, dict) else None
+            if isinstance(node, str):
+                return node
+        return tag.tag
 
     def make_public_chart_too_short(self, seconds: float, min_seconds: float) -> str:
         """The ``make_public_chart_too_short`` text with its placeholders filled.

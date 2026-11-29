@@ -33,7 +33,6 @@ search:
   author_limit: 60
   description_limit: 200
   artists_limit: 100
-  tags_limit: 200
   min_rating: -999  # rating slider range
   max_rating: 999
   max_count: 9999  # likes and comments slider maximum
@@ -41,6 +40,7 @@ search:
 
 moderation:
   comment_limit: 1500  # characters per comment
+  notice_limit: 1000  # longest moderator notice
   rerate_limit: 9  # characters in the rerate field, like -999.123
   rerate_bound: 999  # new ratings must be between -999 and 999, the backend's range
   rerate_max_decimals: 3  # decimal places allowed when rerating

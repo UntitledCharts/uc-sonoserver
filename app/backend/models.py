@@ -12,11 +12,13 @@ MOD_PERMISSIONS = frozenset(
         "chart.delete",
         "chart.restore",
         "chart.view_hidden",
-        "chart.rerate",
-        "chart.staff_pick",
+        "chart.tier",
+        "chart.review",
+        "chart.metadata",
         "comment.delete",
         "leaderboard.delete",
         "notification.send",
+        "staff.log",
     }
 )
 ADMIN_PERMISSION = "account.ban"
@@ -129,6 +131,28 @@ class ChartFiles(BackendModel):
     background_v3: FileRef
 
 
+class OfficialTag(BackendModel):
+    """A tag charts can be given from the official list.
+
+    Attributes:
+        tag: The tag as stored on charts and used in tag queries.
+        name_key: Localization key of the tag's name.
+        description_key: Localization key of the tag's description.
+        manual: Whether owners and staff choose it; otherwise only the backend sets it.
+        warning: Whether it's shown as a warning.
+        exclusive_with: Tags a chart can't have together with this one.
+        sonolus_server_translation: Sonolus's own text for the name, shown as is; None without one.
+    """
+
+    tag: str
+    name_key: str
+    description_key: str
+    manual: bool
+    warning: bool
+    exclusive_with: list[str]
+    sonolus_server_translation: str | None = None
+
+
 class Chart(BackendModel):
     """A chart.
 
@@ -137,10 +161,13 @@ class Chart(BackendModel):
         title: Title.
         artists: Artists.
         description: Description.
-        tags: Tags.
+        tags: Official tags, warning tags first.
+        custom_tags: The owner's own tags.
+        difficulty: Difficulty name, None when not chosen yet.
+        notice: Moderator notice to review before going public, sent to the owner, managers and staff.
         rating: Difficulty rating.
         status: Visibility.
-        staff_pick: Whether staff picked it.
+        chart_tier: Staff tier: 0 not picked, 1 staff pick.
         owner: Owning account.
         charter: Free-text charter name.
         like_count: Likes.
@@ -157,9 +184,12 @@ class Chart(BackendModel):
     artists: str | None = None
     description: str | None = None
     tags: list[str]
+    custom_tags: list[str] = []
+    difficulty: str | None = None
+    notice: str | None = None
     rating: Decimal
     status: str
-    staff_pick: bool
+    chart_tier: int = 0
     owner: AccountSummary
     charter: str
     like_count: int

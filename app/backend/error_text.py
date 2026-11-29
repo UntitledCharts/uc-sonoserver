@@ -120,6 +120,8 @@ RULES: dict[Site, SiteRule] = {
 
 CODE_TEXTS: dict[str, tuple[int, Callable[[Loc, Mapping[str, Any]], str]]] = {
     "error.chart.preview_required": (409, lambda loc, _: loc.make_public_preview_required),
+    "error.chart.difficulty_required": (409, lambda loc, _: loc.make_public_difficulty_required),
+    "error.chart.notice_not_public": (400, lambda loc, _: loc.notice_not_public),
     "error.chart.too_short": (
         409,
         lambda loc, params: loc.make_public_chart_too_short(

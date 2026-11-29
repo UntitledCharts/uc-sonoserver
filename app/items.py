@@ -1,14 +1,19 @@
+import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal, TypeVar
 
+import aiohttp
+
+from app.backend.client import BackendError
 from app.backend.models import (
     Chart,
     Comment,
     FileRef,
     LeaderboardRecord,
     Notification,
+    OfficialTag,
     TaggedAccount,
 )
 from app.context import AppContext
@@ -37,6 +42,19 @@ from app.timefmt import epoch_ms, time_ago
 
 ItemT = TypeVar("ItemT", bound=SonolusModel)
 LevelContext = Literal["list", "level"]
+DIFFICULTY_TITLES = {
+    "append": "#APPEND",
+    "master": "#MASTER",
+    "expert": "#EXPERT",
+    "hard": "#HARD",
+    "normal": "#NORMAL",
+    "easy": "#EASY",
+    "other": "Other",
+}
+
+NOTICE_RULE = "-" * 22
+
+logger = logging.getLogger("uc.sonoserver")
 
 GRADES = {"allPerfect": "AP", "fullCombo": "FC", "pass": "P", "fail": "X"}
 NOTIFICATION_AUTHOR = "UntitledCharts"
@@ -202,6 +220,7 @@ class LevelKit:
         engines: Engine items keyed by name.
         particle: Particle item from the configuration, None for the engine default.
         skins: Compiled skins.
+        official_tags: Official tags keyed by tag.
     """
 
     state: RequestState
@@ -212,6 +231,7 @@ class LevelKit:
     engines: dict[str, EngineItem]
     particle: ParticleItem | None
     skins: list[CompiledSkin]
+    official_tags: dict[str, OfficialTag]
 
     def engine(self, name: str) -> EngineItem:
         """Return an engine item or fail with 404.
@@ -287,6 +307,33 @@ class LevelKit:
         update["title"] = self.state.owo(title)
         return self.background.model_copy(update=update)
 
+    def _official_tags(self, chart: Chart, icon: str | None) -> list[Tag]:
+        """Build a chart's difficulty and official tags: the difficulty, then warnings, then the rest.
+
+        Args:
+            chart: The chart.
+            icon: Icon of the difficulty and the tags that aren't warnings.
+
+        Returns:
+            list[Tag]: The tags.
+        """
+        state = self.state
+        tags: list[Tag] = []
+        if chart.difficulty:
+            tags.append(
+                Tag(title=DIFFICULTY_TITLES.get(chart.difficulty, chart.difficulty), icon=icon)
+            )
+        infos = [(name, self.official_tags.get(name)) for name in chart.tags]
+        for name, info in sorted(infos, key=lambda pair: not (pair[1] and pair[1].warning)):
+            title = state.loc.tag_name(info) if info else name
+            tags.append(
+                Tag(
+                    title=title if title.startswith("#") else state.owo(title),
+                    icon="warning" if info and info.warning else icon,
+                )
+            )
+        return tags
+
     def _tags(self, chart: Chart, context: LevelContext) -> list[Tag]:
         """Build a level's tags.
 
@@ -312,19 +359,15 @@ class LevelKit:
             Tag(title=str(chart.comment_count), icon="comment"),
         ]
         if context == "list":
-            tags = metadata + [Tag(title=state.owo(tag)) for tag in chart.tags]
+            tags = metadata + self._official_tags(chart, None)
         else:
             visibility = {
                 "PUBLIC": Tag(title="#PUBLIC", icon="globe"),
                 "PRIVATE": Tag(title="#PRIVATE", icon="lock"),
                 "UNLISTED": Tag(title=loc.search.VISIBILITY_UNLISTED, icon="unlock"),
             }
-            tags = (
-                [visibility[chart.status]]
-                + metadata
-                + [Tag(title=state.owo(tag), icon="tag") for tag in chart.tags]
-            )
-        if chart.staff_pick:
+            tags = [visibility[chart.status]] + metadata + self._official_tags(chart, "tag")
+        if chart.chart_tier >= 1:
             tags.insert(
                 0,
                 Tag(title=loc.staff_pick if context == "level" else None, icon="trophy"),
@@ -389,6 +432,22 @@ class LevelKit:
         )
 
 
+async def known_tags(context: AppContext) -> list[OfficialTag]:
+    """Fetch the official tags, treating a backend failure as no tags so pages still load.
+
+    Args:
+        context: App context.
+
+    Returns:
+        list[OfficialTag]: The tags, warning tags first.
+    """
+    try:
+        return await context.backend.official_tags()
+    except (BackendError, aiohttp.ClientError, TimeoutError, ValueError):
+        logger.warning("couldn't fetch the official tags", exc_info=True)
+        return []
+
+
 async def level_kit(context: AppContext, state: RequestState) -> LevelKit:
     """Collect the compiled resources needed to build level items.
 
@@ -400,6 +459,7 @@ async def level_kit(context: AppContext, state: RequestState) -> LevelKit:
         LevelKit: The resources.
     """
     resources = context.resources
+    official_tags = await known_tags(context)
     backgrounds = await resources.backgrounds(state.localization)
     engines = await resources.engines(state.localization)
     particle: ParticleItem | None = None
@@ -416,6 +476,7 @@ async def level_kit(context: AppContext, state: RequestState) -> LevelKit:
         engines={engine.item.name: engine.item for engine in engines},
         particle=particle,
         skins=await resources.skins(),
+        official_tags={tag.tag: tag for tag in official_tags},
     )
 
 
@@ -483,6 +544,18 @@ def notification_post(notification: Notification, state: RequestState, source: s
     )
 
 
+def notice_block(notice: str) -> str:
+    """Set a moderator notice apart between dashed lines, since Sonolus shows plain text.
+
+    Args:
+        notice: The notice.
+
+    Returns:
+        str: The block.
+    """
+    return f"{NOTICE_RULE}\n{notice}\n{NOTICE_RULE}"
+
+
 def notification_description(notification: Notification, state: RequestState) -> str | None:
     """Render a notification body, filling the templates of staff notifications.
 
@@ -506,9 +579,13 @@ def notification_description(notification: Notification, state: RequestState) ->
             return templates.CHART_DELETED(chart_name="\n".join(rest))
         case "#CHART_VISIBILITY_CHANGED":
             status = rest[0] if rest else ""
-            return templates.CHART_VISIBILITY_CHANGED(
-                visibility_status=status, chart_name="\n".join(rest[1:])
+            text = templates.CHART_VISIBILITY_CHANGED(
+                visibility_status=status, chart_name=rest[1] if len(rest) > 1 else ""
             )
+            notice = "\n".join(rest[2:]).strip()
+            if notice:
+                text += f"\n\n{state.loc.make_public_confirm_notice}\n\n{notice_block(notice)}"
+            return text
         case "#COMMENT_DELETED":
             return templates.COMMENT_DELETED(comment_content="\n".join(rest))
         case "#LEADERBOARD_SCORE_DELETED":

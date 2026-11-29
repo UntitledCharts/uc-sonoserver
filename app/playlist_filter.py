@@ -12,7 +12,8 @@ FIELDS = (
     "is_default_staff_pick",
     "min_rating",
     "max_rating",
-    "tags",
+    "tags_include",
+    "tags_exclude",
     "min_likes",
     "max_likes",
     "min_comments",
@@ -170,8 +171,11 @@ def parse_filter(encoded: str, plain: bool = False) -> Filter:
     min_rating, max_rating = ratings["min_rating"], ratings["max_rating"]
     if min_rating is not None and max_rating is not None and min_rating > max_rating:
         raise _bad_request("min_rating cannot be greater than max_rating.")
-    raw_tags = values.get("tags")
-    tags = [tag.strip() for tag in raw_tags.split(",")] if raw_tags is not None else None
+    tags = {
+        name: [tag for tag in values[name].split(",") if tag] or None
+        for name in ("tags_include", "tags_exclude")
+        if name in values
+    }
     min_likes, max_likes = _count(values, "min_likes"), _count(values, "max_likes")
     if min_likes is not None and max_likes is not None and min_likes > max_likes:
         raise _bad_request("min_likes cannot be greater than max_likes.")
@@ -195,7 +199,8 @@ def parse_filter(encoded: str, plain: bool = False) -> Filter:
         "is_default_staff_pick": is_default_staff_pick,
         "min_rating": min_rating,
         "max_rating": max_rating,
-        "tags": tags,
+        "tags_include": tags.get("tags_include"),
+        "tags_exclude": tags.get("tags_exclude"),
         "min_likes": min_likes,
         "max_likes": max_likes,
         "min_comments": min_comments,
@@ -227,8 +232,9 @@ def dump_filter(values: Filter) -> dict[str, Any]:
         data.pop("page", None)
     if "staff_pick" in data and data["staff_pick"] in (True, False):
         data["staff_pick"] = "true" if data["staff_pick"] else "false"
-    if isinstance(data.get("tags"), list):
-        data["tags"] = ",".join(data["tags"])
+    for name in ("tags_include", "tags_exclude"):
+        if isinstance(data.get(name), list):
+            data[name] = ",".join(data[name])
     for name in ("liked_by", "commented_on"):
         if name in data:
             data[name] = str(int(data[name]))
@@ -250,5 +256,8 @@ def merge_filter(previous: str, submitted: str, max_length: int) -> str:
     if len(submitted) > max_length:
         raise _bad_request("why so long")
     merged.update(dump_filter(parse_filter(submitted, plain=True)))
+    for name, items in parse_qs(submitted, keep_blank_values=True).items():
+        if name in FIELDS and items[0] == "":
+            merged[name] = None
     encoded = urlencode(dump_filter(merged))
     return base64.urlsafe_b64encode(encoded.encode()).decode()

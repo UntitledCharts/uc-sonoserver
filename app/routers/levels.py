@@ -8,11 +8,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.backend.client import BackendError, QueryValue
 from app.backend.error_text import Site
-from app.backend.models import ChartDetails, ServedPromotion
+from app.backend.models import ChartDetails, OfficialTag, ServedPromotion
 from app.client_ip import client_ip
 from app.context import AppContext
 from app.errors import SonolusError
-from app.items import LevelKit, level_kit, rating_text, uwu_levels
+from app.items import LevelKit, known_tags, level_kit, notice_block, rating_text, uwu_levels
 from app.localization import Loc
 from app.names import promoted_name
 from app.routers.common import (
@@ -29,6 +29,10 @@ from app.routers.common import (
     select_option,
     slider_option,
     staff_pick_values,
+    tag_names,
+    tag_options,
+    tag_query,
+    text_area_option,
     text_option,
     toggle_option,
 )
@@ -86,6 +90,9 @@ class LevelAction(BaseModel):
         confirm_jacket: Make public confirmation.
         confirm_title: Make public confirmation.
         confirm_bpm: Make public confirmation.
+        confirm_tags: Make public confirmation.
+        confirm_notice: Confirms the moderator notice was reviewed.
+        notice: Moderator notice written with a staff visibility change.
         force: Staff make public without a preview.
         confirmed: The ``#CONFIRM`` toggle.
     """
@@ -101,20 +108,39 @@ class LevelAction(BaseModel):
     confirm_jacket: bool = False
     confirm_title: bool = False
     confirm_bpm: bool = False
+    confirm_tags: bool = False
+    confirm_notice: bool = False
+    notice: str | None = None
     force: bool = False
     confirmed: bool = Field(default=False, alias="_")
 
 
-def staff_pick_filter(mode: str) -> bool | None:
-    """Turn a staff pick mode into the backend filter.
+def chart_tier_filter(mode: str) -> int | None:
+    """Turn a staff pick mode into the backend's chart tier filter.
 
     Args:
         mode: ``off``, ``true`` or ``false``.
 
     Returns:
-        bool | None: The filter, None for no filter.
+        int | None: 1 for staff picks, 0 for the rest, None for no filter.
     """
-    return {"true": True, "false": False}.get(mode)
+    return {"true": 1, "false": 0}.get(mode)
+
+
+def with_custom_tags(details: ChartDetails, loc: Loc) -> str | None:
+    """Append a chart's custom tags to its description; they never show as level tags.
+
+    Args:
+        details: The chart.
+        loc: Player locale.
+
+    Returns:
+        str | None: The description, None when there is neither a description nor custom tags.
+    """
+    if not details.custom_tags:
+        return details.description
+    line = f"{loc.custom_tags}: {', '.join(details.custom_tags)}"
+    return f"{details.description}\n\n{line}" if details.description else line
 
 
 async def served_promotion(
@@ -156,12 +182,15 @@ def promoted_item(
     return item.model_copy(update={"name": f"{prefix}{promotion.chart.id}-{promotion.view_code}"})
 
 
-def search_options(state: RequestState, constants: Constants) -> list[ServerOption]:
+def search_options(
+    state: RequestState, constants: Constants, tags: list[OfficialTag]
+) -> list[ServerOption]:
     """Build the advanced level search options.
 
     Args:
         state: Player configuration.
         constants: Tunables.
+        tags: Official tags offered to include or exclude.
 
     Returns:
         list[ServerOption]: The options.
@@ -229,13 +258,7 @@ def search_options(state: RequestState, constants: Constants) -> list[ServerOpti
         slider_option("max_likes", search.MAX_LIKES, limits.max_count, 0, limits.max_count),
         slider_option("min_comments", search.MIN_COMMENTS, 0, 0, limits.max_count),
         slider_option("max_comments", search.MAX_COMMENTS, limits.max_count, 0, limits.max_count),
-        text_option(
-            "tags",
-            search.TAGS_COMMA_SEPARATED,
-            "",
-            search.ENTER_TAGS,
-            limits.tags_limit,
-        ),
+        *tag_options(loc, tags),
         select_option(
             "sort_by",
             search.SORT_BY,
@@ -278,22 +301,23 @@ async def levels_info(context: Context, state: State, request: Request) -> Respo
     session = state.session
     client = context.backend
     mode = state.staff_pick
-    staff_filter = staff_pick_filter(mode)
+    tier_filter = chart_tier_filter(mode)
     picks_only = mode in ("off", "false")
-    random_charts, newest, picks, popular, promotion = await asyncio.gather(
-        backend(client.random_charts(session, staff_filter), Site.DETAIL, loc),
+    random_charts, newest, picks, popular, promotion, tags = await asyncio.gather(
+        backend(client.random_charts(session, tier_filter), Site.DETAIL, loc),
         backend(
-            client.list_charts(session, {"sort_by": "published_at", "staff_pick": staff_filter}),
+            client.list_charts(session, {"sort_by": "published_at", "chart_tier": tier_filter}),
             Site.DETAIL,
             loc,
         ),
-        backend(client.random_charts(session, picks_only), Site.DETAIL, loc),
+        backend(client.random_charts(session, 1 if picks_only else 0), Site.DETAIL, loc),
         backend(
-            client.list_charts(session, {"sort_by": "decaying_likes", "staff_pick": staff_filter}),
+            client.list_charts(session, {"sort_by": "decaying_likes", "chart_tier": tier_filter}),
             Site.DETAIL,
             loc,
         ),
         served_promotion(context, state, request),
+        known_tags(context),
     )
     kit = await level_kit(context, state)
     size = context.constants.lists.level_section_size
@@ -352,7 +376,7 @@ async def levels_info(context: Context, state: State, request: Request) -> Respo
                     type="advanced",
                     title=loc.search.ADVANCED_SEARCH,
                     requireConfirmation=False,
-                    options=search_options(state, context.constants),
+                    options=search_options(state, context.constants, tags),
                 )
             ],
             sections=sections,
@@ -371,7 +395,8 @@ async def levels_list(
     staff_pick: Literal["default", "off", "true", "false"] = "default",
     min_rating: int | None = None,
     max_rating: int | None = None,
-    tags: str | None = None,
+    tags_include: str | None = None,
+    tags_exclude: str | None = None,
     min_likes: int | None = None,
     max_likes: int | None = None,
     min_comments: int | None = None,
@@ -398,7 +423,8 @@ async def levels_list(
         staff_pick: Staff pick filter, ``default`` for the configured one.
         min_rating: Lowest rating.
         max_rating: Highest rating.
-        tags: Comma-separated tags.
+        tags_include: Comma-separated official tags levels must have.
+        tags_exclude: Comma-separated official tags levels must not have.
         min_likes: Fewest likes.
         max_likes: Most likes.
         min_comments: Fewest comments.
@@ -420,18 +446,19 @@ async def levels_list(
     loc = state.loc
     check_page(page, context.constants.lists.max_page)
     mode = staff_pick if staff_pick != "default" else state.staff_pick
-    staff_filter = staff_pick_filter(mode)
+    tier_filter = chart_tier_filter(mode)
     query: list[tuple[str, QueryValue]] = []
     if type == "quick":
         query += [("page", page), ("sort_by", "published_at")]
         if keywords:
             query.append(("meta_includes", keywords))
-        if staff_filter is not None:
-            query.append(("staff_pick", staff_filter))
+        if tier_filter is not None:
+            query.append(("chart_tier", tier_filter))
     else:
+        tags = await known_tags(context) if tags_include or tags_exclude else []
         values: dict[str, QueryValue | None] = {
             "page": 0 if sort_by == "random" else page,
-            "staff_pick": staff_filter,
+            "chart_tier": tier_filter,
             "min_rating": min_rating,
             "max_rating": max_rating,
             "status": level_status,
@@ -448,10 +475,9 @@ async def levels_list(
             "sort_by": sort_by,
             "sort_order": sort_order,
             "meta_includes": keywords,
+            "tag_query": tag_query(tag_names(tags_include, tags), tag_names(tags_exclude, tags)),
         }
         query += [(key, value) for key, value in values.items() if value is not None]
-        if tags:
-            query += [("tags", tag.strip()) for tag in tags.split(",")]
     search = backend(context.backend.list_charts(state.session, query), Site.DETAIL, loc)
     if page == 0:
         result, promotion = await asyncio.gather(search, served_promotion(context, state, request))
@@ -577,6 +603,18 @@ def level_actions(
             ]
             if "PUBLIC" in statuses and current != "PUBLIC" and details.files.preview is None:
                 options.append(toggle_option("force", loc.make_public_force, False))
+            if staff_visibility and not manages:
+                options.append(
+                    text_area_option(
+                        "notice",
+                        loc.notice_option,
+                        loc.notice_option_placeholder,
+                        constants.moderation.notice_limit,
+                        False,
+                        default=details.notice or "",
+                        description=loc.notice_option_desc,
+                    )
+                )
             actions.append(
                 ServerForm(
                     type="visibility",
@@ -637,10 +675,30 @@ def level_actions(
                             description=loc.make_public_confirm_bpm_desc,
                             required=True,
                         ),
+                        toggle_option(
+                            "confirm_tags",
+                            loc.make_public_confirm_tags,
+                            False,
+                            description=loc.make_public_confirm_desc,
+                            required=True,
+                        ),
+                        *(
+                            [
+                                toggle_option(
+                                    "confirm_notice",
+                                    loc.make_public_confirm_notice,
+                                    False,
+                                    description=notice_block(details.notice),
+                                    required=True,
+                                )
+                            ]
+                            if details.notice
+                            else []
+                        ),
                     ],
                 )
             )
-    if viewer.staff("chart.rerate"):
+    if viewer.staff("chart.metadata"):
         rating = rating_text(details.rating)
         actions.append(
             ServerForm(
@@ -662,11 +720,11 @@ def level_actions(
                 ],
             )
         )
-    if viewer.staff("chart.staff_pick"):
+    if viewer.staff("chart.tier"):
         confirm = toggle_option(
             "_", "#CONFIRM", False, description=loc.staff_pick_confirm, required=True
         )
-        if details.staff_pick:
+        if details.chart_tier >= 1:
             actions.append(
                 ServerForm(
                     type="staff_pick_delete",
@@ -740,7 +798,7 @@ async def level_details(item_name: str, context: Context, state: State) -> Respo
     return respond(
         ServerItemDetails[LevelItem](
             item=item,
-            description=details.description,
+            description=with_custom_tags(details, loc),
             actions=level_actions(details, state, context.constants),
             hasCommunity=True,
             leaderboards=leaderboards,
@@ -780,6 +838,8 @@ async def _change_visibility(
     target: str | None,
     confirmed: bool,
     force: bool,
+    notice: str | None = None,
+    confirm_notice: bool = False,
 ) -> None:
     """Change a level's visibility, notifying the owner when staff hides it.
 
@@ -791,6 +851,8 @@ async def _change_visibility(
         target: New visibility.
         confirmed: Whether every make public confirmation was given.
         force: Staff make it public without a preview.
+        notice: Moderator notice from the staff form, blank to clear it, None to keep it.
+        confirm_notice: Whether the owner confirmed reviewing the moderator notice.
     """
     loc = state.loc
     chart = require_chart_id(item_name, context.config.sonolus.chart_prefix, Site.VISIBILITY, loc)
@@ -802,8 +864,24 @@ async def _change_visibility(
         Site.DETAIL if needs_confirmation else Site.VISIBILITY,
         loc,
     )
+    if (
+        target == "PUBLIC"
+        and notice is not None
+        and notice.strip()
+        and notice.strip() != (details.notice or "").strip()
+    ):
+        raise SonolusError(400, loc.notice_not_public)
     if needs_confirmation and details.viewer.manages_visibility:
         raise SonolusError(400, loc.make_public_confirm_required)
+    if (
+        target == "PUBLIC"
+        and details.viewer.manages_visibility
+        and details.notice
+        and not confirm_notice
+    ):
+        raise SonolusError(400, loc.make_public_confirm_required)
+    if target == "PUBLIC" and details.status != "PUBLIC" and details.difficulty is None:
+        raise SonolusError(409, loc.make_public_difficulty_required)
     if (
         target == "PUBLIC"
         and details.status != "PUBLIC"
@@ -811,19 +889,26 @@ async def _change_visibility(
         and not force
     ):
         raise SonolusError(409, loc.make_public_preview_required)
+    sent_notice = (
+        notice.strip()
+        if notice is not None and target != "PUBLIC" and details.viewer.staff("chart.visibility")
+        else None
+    )
     await backend(
-        context.backend.set_visibility(session, chart, target, force),
+        context.backend.set_visibility(session, chart, target, force, sent_notice),
         Site.VISIBILITY,
         loc,
     )
     viewer = details.viewer
     if target != "PUBLIC" and not viewer.manages_visibility and viewer.staff(NOTIFY_PERMISSION):
+        kept = details.notice if sent_notice is None else sent_notice
+        content = f"#CHART_VISIBILITY_CHANGED\n{target}\n{details.title}"
         await notify(
             context,
             session,
             details.owner.id,
             "Chart Visibility Update",
-            f"#CHART_VISIBILITY_CHANGED\n{target}\n{details.title}",
+            f"{content}\n{kept}" if kept else content,
         )
 
 
@@ -892,11 +977,20 @@ async def level_submit(
                     form.confirm_jacket,
                     form.confirm_title,
                     form.confirm_bpm,
+                    form.confirm_tags,
                 )
             )
             target = form.visibility if form.type == "visibility" else "PUBLIC"
             await _change_visibility(
-                context, state, session, item_name, target, confirmed, form.force
+                context,
+                state,
+                session,
+                item_name,
+                target,
+                confirmed,
+                form.force,
+                form.notice,
+                form.confirm_notice,
             )
             return respond(ServerSubmitItemActionResponse(key="", hashes=[], shouldUpdateItem=True))
         case "rerate":
@@ -916,7 +1010,7 @@ async def level_submit(
                 raise SonolusError(400, loc.staff_pick_confirm)
             chart = require_chart_id(item_name, prefix, Site.STAFF_PICK, loc)
             await backend(
-                client.set_staff_pick(session, chart, form.type == "staff_pick_add"),
+                client.set_chart_tier(session, chart, 1 if form.type == "staff_pick_add" else 0),
                 Site.STAFF_PICK,
                 loc,
             )
