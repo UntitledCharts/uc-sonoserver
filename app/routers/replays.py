@@ -10,14 +10,14 @@ from app.errors import SonolusError
 from app.items import delete_form, level_kit, replay_item, uwu_replays
 from app.names import record_name
 from app.routers.common import (
-    GenericAction,
     ReplaySection,
+    ReportAction,
     backend,
-    can_notify,
     check_page,
     invalid_page,
-    notify,
     parse_form,
+    report_form,
+    require_session,
     respond,
     toggle_option,
 )
@@ -138,7 +138,7 @@ async def replays_list(
 
 @item_router.get("/sonolus/replays/{item_name}")
 async def replay_details(item_name: str, context: Context, state: State) -> Response:
-    """Return a replay with its delete action when the viewer may delete it.
+    """Return a replay with the delete and report actions the viewer may use.
 
     Args:
         item_name: Replay name ``<prefix><chart id>-<record id>``.
@@ -159,10 +159,13 @@ async def replay_details(item_name: str, context: Context, state: State) -> Resp
     )
     kit = await level_kit(context, state)
     replay = replay_item(kit, details.record, details.chart)
+    actions: list[ServerForm] = [delete_form()] if details.can_delete else []
+    if state.session and not details.record.is_own:
+        actions.append(report_form(loc, context.constants.moderation.report_limit, None))
     return respond(
         ServerItemDetails[ReplayItem](
             item=uwu_replays([replay], state)[0],
-            actions=[delete_form()] if details.can_delete else [],
+            actions=actions,
             hasCommunity=False,
             leaderboards=[],
             sections=[],
@@ -174,7 +177,7 @@ async def replay_details(item_name: str, context: Context, state: State) -> Resp
 async def replay_submit(
     item_name: str, context: Context, state: State, body: ServerSubmitItemActionRequest
 ) -> Response:
-    """Delete a replay's record, notifying its player when staff deletes it.
+    """Delete or report a replay's record.
 
     Args:
         item_name: Replay name.
@@ -183,33 +186,26 @@ async def replay_submit(
         body: Submitted form values.
 
     Returns:
-        Response: Tells the client to remove the replay.
+        Response: Tells the client to remove a deleted replay.
     """
     loc = state.loc
-    form = parse_form(GenericAction, body.values)
+    form = parse_form(ReportAction, body.values)
     name = record_name(item_name, context.config.sonolus.chart_prefix)
     if name is None:
         raise SonolusError(404)
+    if form.type == "report":
+        session = require_session(state)
+        await backend(
+            context.backend.report_record(session, name.chart_id, name.record_id, form.explanation),
+            Site.REPORT,
+            loc,
+        )
+        return respond(ServerSubmitItemActionResponse(key="", hashes=[]))
     if form.type != "delete":
         raise SonolusError(404, loc.not_found)
-    deleted = await backend(
+    await backend(
         context.backend.delete_record(state.session, name.chart_id, name.record_id),
         Site.RECORD_DELETE,
         loc,
     )
-    submitter = deleted.record.submitter
-    session = state.session
-    if (
-        not deleted.record.is_own
-        and submitter is not None
-        and session
-        and await can_notify(context, session)
-    ):
-        await notify(
-            context,
-            session,
-            submitter.id,
-            "Leaderboard Score Deleted",
-            f"#LEADERBOARD_SCORE_DELETED\n{deleted.chart.title}",
-        )
     return respond(ServerSubmitItemActionResponse(key="", hashes=[], shouldRemoveItem=True))

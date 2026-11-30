@@ -91,11 +91,17 @@ async def user_details(user_id: str, context: Context, state: State) -> Response
                         icon="lock",
                         requireConfirmation=True,
                         options=[
-                            toggle_option(
-                                "delete",
-                                loc.ban_delete,
-                                True,
-                                description=loc.ban_delete_desc,
+                            *(
+                                [
+                                    toggle_option(
+                                        "delete",
+                                        loc.ban_delete,
+                                        True,
+                                        description=loc.ban_delete_desc,
+                                    )
+                                ]
+                                if "account.delete" in me.account.permissions
+                                else []
                             ),
                             toggle_option(
                                 "_",

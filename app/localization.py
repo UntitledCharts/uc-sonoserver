@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from app.backend.models import OfficialTag
+
 SUPPORTED_LOCALES = (
     "el",
     "en",
@@ -21,6 +23,8 @@ SUPPORTED_LOCALES = (
 )
 
 LOCALE_ALIASES = {"zhs": "zh-cn", "zht": "zh-TW"}
+# requested codes match whatever their case, then read the locale file's own spelling
+CANONICAL_LOCALES = {code.lower(): code for code in SUPPORTED_LOCALES}
 
 
 class _Group:
@@ -447,49 +451,13 @@ class SearchTexts(_Group):
         return self._get("MAX_LIKES")
 
     @property
-    def STAFF_PICK_DESC(self) -> str:
-        """The ``STAFF_PICK_SEARCH_DESC`` text.
+    def RATED_CHARTS_DESC(self) -> str:
+        """The ``RATED_CHARTS_DESC`` text.
 
         Returns:
             str: The localized text.
         """
-        return self._get("STAFF_PICK_SEARCH_DESC")
-
-    @property
-    def STAFF_PICK_CONFIG_DESC(self) -> str:
-        """The ``STAFF_PICK_CONFIG_DESC`` text.
-
-        Returns:
-            str: The localized text.
-        """
-        return self._get("STAFF_PICK_CONFIG_DESC")
-
-    @property
-    def STAFF_PICK_OFF(self) -> str:
-        """The ``STAFF_PICK_OFF`` text.
-
-        Returns:
-            str: The localized text.
-        """
-        return self._get("STAFF_PICK_OFF")
-
-    @property
-    def STAFF_PICK_TRUE(self) -> str:
-        """The ``STAFF_PICK_TRUE`` text.
-
-        Returns:
-            str: The localized text.
-        """
-        return self._get("STAFF_PICK_TRUE")
-
-    @property
-    def STAFF_PICK_FALSE(self) -> str:
-        """The ``STAFF_PICK_FALSE`` text.
-
-        Returns:
-            str: The localized text.
-        """
-        return self._get("STAFF_PICK_FALSE")
+        return self._get("RATED_CHARTS_DESC")
 
     @property
     def ONLY_LEVELS_I_COMMENTED_ON(self) -> str:
@@ -528,13 +496,22 @@ class SearchTexts(_Group):
         return self._get("MAX_COMMENTS")
 
     @property
-    def TAGS_COMMA_SEPARATED(self) -> str:
-        """The ``TAGS_COMMA_SEPARATED`` text.
+    def MUST_INCLUDE_TAGS(self) -> str:
+        """The ``MUST_INCLUDE_TAGS`` text.
 
         Returns:
             str: The localized text.
         """
-        return self._get("TAGS_COMMA_SEPARATED")
+        return self._get("MUST_INCLUDE_TAGS")
+
+    @property
+    def MUST_NOT_INCLUDE_TAGS(self) -> str:
+        """The ``MUST_NOT_INCLUDE_TAGS`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("MUST_NOT_INCLUDE_TAGS")
 
     @property
     def ENTER_TEXT(self) -> str:
@@ -544,15 +521,6 @@ class SearchTexts(_Group):
             str: The localized text.
         """
         return self._get("ENTER_TEXT")
-
-    @property
-    def ENTER_TAGS(self) -> str:
-        """The ``ENTER_TAGS`` text.
-
-        Returns:
-            str: The localized text.
-        """
-        return self._get("ENTER_TAGS")
 
     @property
     def SORT_BY(self) -> str:
@@ -655,7 +623,7 @@ class SearchTexts(_Group):
 
 
 class NotificationTemplateTexts(_Group):
-    """Texts of the ``notification.templates`` group.
+    """Texts of the ``notification.templates`` group, a title and body per template key.
 
     Attributes:
         _data: Whole mapping of the locale.
@@ -663,52 +631,199 @@ class NotificationTemplateTexts(_Group):
         _path: Keys leading to this group.
     """
 
-    def CHART_VISIBILITY_CHANGED(self, chart_name: str, visibility_status: str) -> str:
-        """The ``CHART_VISIBILITY_CHANGED`` text with its placeholders filled.
+    def _part(self, template: str, part: str) -> str:
+        """Read one text of a template, falling back to English.
 
         Args:
-            chart_name: Chart title.
-            visibility_status: New visibility.
+            template: Template key.
+            part: Text key inside the template.
+
+        Returns:
+            str: The text.
+        """
+        return _Group(self._data, self._default, (*self._path, template))._get(part)
+
+    def title(self, template: str) -> str:
+        """The title of a template.
+
+        Args:
+            template: Template key.
+
+        Returns:
+            str: The localized title, the ``unknown`` one when no locale has the template.
+        """
+        try:
+            return self._part(template, "title")
+        except KeyError:
+            return self._part("unknown", "title")
+
+    @property
+    def account_banned(self) -> str:
+        """The ``account_banned.body`` text.
 
         Returns:
             str: The localized text.
         """
-        return self._get("CHART_VISIBILITY_CHANGED").format(
-            chart_name=chart_name, visibility_status=visibility_status
-        )
+        return self._part("account_banned", "body")
 
-    def COMMENT_DELETED(self, comment_content: str) -> str:
-        """The ``COMMENT_DELETED`` text with its placeholders filled.
-
-        Args:
-            comment_content: Deleted comment text.
+    @property
+    def account_banned_deletion(self) -> str:
+        """The ``account_banned.deletion`` text.
 
         Returns:
             str: The localized text.
         """
-        return self._get("COMMENT_DELETED").format(comment_content=comment_content)
+        return self._part("account_banned", "deletion")
 
-    def CHART_DELETED(self, chart_name: str) -> str:
-        """The ``CHART_DELETED`` text with its placeholders filled.
+    def chart_deleted(self, chart: str) -> str:
+        """The ``chart_deleted.body`` text with its placeholders filled.
 
         Args:
-            chart_name: Chart title.
+            chart: Chart title.
 
         Returns:
             str: The localized text.
         """
-        return self._get("CHART_DELETED").format(chart_name=chart_name)
+        return self._part("chart_deleted", "body").format(chart=chart)
 
-    def LEADERBOARD_SCORE_DELETED(self, chart_name: str) -> str:
-        """The ``LEADERBOARD_SCORE_DELETED`` text with its placeholders filled.
+    def chart_visibility(self, chart: str, status: str) -> str:
+        """The ``chart_visibility.body`` text with its placeholders filled.
 
         Args:
-            chart_name: Chart title.
+            chart: Chart title.
+            status: New visibility, already named for the player.
 
         Returns:
             str: The localized text.
         """
-        return self._get("LEADERBOARD_SCORE_DELETED").format(chart_name=chart_name)
+        return self._part("chart_visibility", "body").format(chart=chart, status=status)
+
+    @property
+    def comment_deleted(self) -> str:
+        """The ``comment_deleted.body`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("comment_deleted", "body")
+
+    def comment_deleted_chart(self, chart: str) -> str:
+        """The ``comment_deleted.chart`` text with its placeholders filled.
+
+        Args:
+            chart: Title of the chart the comment was on.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("comment_deleted", "chart").format(chart=chart)
+
+    def comment_deleted_comment(self, comment: str) -> str:
+        """The ``comment_deleted.comment`` text with its placeholders filled.
+
+        Args:
+            comment: Deleted comment text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("comment_deleted", "comment").format(comment=comment)
+
+    def replay_deleted(self, chart: str) -> str:
+        """The ``replay_deleted.body`` text with its placeholders filled.
+
+        Args:
+            chart: Chart title.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("replay_deleted", "body").format(chart=chart)
+
+    def chart_metadata(self, chart: str, fields: str) -> str:
+        """The ``chart_metadata.body`` text with its placeholders filled.
+
+        Args:
+            chart: Current chart title.
+            fields: Changed fields, one ``- name`` line each.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("chart_metadata", "body").format(chart=chart, fields=fields)
+
+    def chart_metadata_field(self, field: str) -> str:
+        """The name of a chart field from ``chart_metadata.fields``.
+
+        Args:
+            field: Field key from the backend.
+
+        Returns:
+            str: The localized name, the key itself when no locale names it.
+        """
+        fields = _Group(self._data, self._default, (*self._path, "chart_metadata", "fields"))
+        try:
+            return fields._get(field)
+        except KeyError:
+            return field
+
+    def staff_pick(self, chart: str) -> str:
+        """The ``staff_pick.body`` text with its placeholders filled.
+
+        Args:
+            chart: Chart title.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("staff_pick", "body").format(chart=chart)
+
+    def collaboration_invite(self, chart: str, inviter: str) -> str:
+        """The ``collaboration_invite.body`` text with its placeholders filled.
+
+        Args:
+            chart: Chart title.
+            inviter: Inviting account as ``username#handle``.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("collaboration_invite", "body").format(chart=chart, inviter=inviter)
+
+    def collaboration_invite_expires(self, left: str) -> str:
+        """The ``collaboration_invite.expires`` text with its placeholder filled.
+
+        Args:
+            left: Time left until the invite expires, like ``7d``.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("collaboration_invite", "expires").replace("{1}", left)
+
+    def report(self, template: str, target: str, chart: str, resource: str) -> str:
+        """The body of a report template for what was reported, with its placeholders filled.
+
+        Args:
+            template: ``report_sent``, ``report_dismissed`` or ``report_resolved``.
+            target: ``chart``, ``comment``, ``replay`` or ``resource``.
+            chart: Title of the chart, or of the one the comment or replay is on.
+            resource: Title of the reported resource.
+
+        Returns:
+            str: The localized text.
+        """
+        part = target if target in ("chart", "comment", "replay", "resource") else "chart"
+        return self._part(template, part).format(chart=chart, resource=resource)
+
+    @property
+    def unknown(self) -> str:
+        """The ``unknown.body`` text, shown for templates this server doesn't know.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("unknown", "body")
 
 
 class NotificationTexts(_Group):
@@ -733,6 +848,20 @@ class NotificationTexts(_Group):
         """
         super().__init__(data, default, path)
         self.templates = NotificationTemplateTexts(data, default, (*path, "templates"))
+
+    def severity(self, severity: str) -> str:
+        """The name of a notification severity from ``severity``.
+
+        Args:
+            severity: critical, important, moderate or informational.
+
+        Returns:
+            str: The localized name, the severity itself when no locale names it.
+        """
+        try:
+            return _Group(self._data, self._default, (*self._path, "severity"))._get(severity)
+        except KeyError:
+            return severity
 
     @property
     def READ_STATUS(self) -> str:
@@ -955,6 +1084,24 @@ class Loc(_Group):
         return self._get("off")
 
     @property
+    def other(self) -> str:
+        """The ``other`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("other")
+
+    @property
+    def resources_community(self) -> str:
+        """The ``resources_community`` text, naming the resources accounts uploaded.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("resources_community")
+
+    @property
     def on(self) -> str:
         """The ``on`` text.
 
@@ -1007,6 +1154,28 @@ class Loc(_Group):
         """
         return self._get("notifications_plural").format(num=f"{num:,}")
 
+    def unread_notifications_singular(self, num: int) -> str:
+        """The ``unread_notifications_singular`` text with its placeholders filled.
+
+        Args:
+            num: Count.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("unread_notifications_singular").format(num=f"{num:,}")
+
+    def unread_notifications_plural(self, num: int) -> str:
+        """The ``unread_notifications_plural`` text with its placeholders filled.
+
+        Args:
+            num: Count.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("unread_notifications_plural").format(num=f"{num:,}")
+
     @property
     def find_in_playlists(self) -> str:
         """The ``find_in_playlists`` text.
@@ -1026,13 +1195,49 @@ class Loc(_Group):
         return self._get("staff_pick_desc")
 
     @property
-    def non_staff_pick_desc(self) -> str:
-        """The ``non_staff_pick_desc`` text.
+    def random_unrated_desc(self) -> str:
+        """The ``random_unrated_desc`` text.
 
         Returns:
             str: The localized text.
         """
-        return self._get("non_staff_pick_desc")
+        return self._get("random_unrated_desc")
+
+    @property
+    def rated_charts(self) -> str:
+        """The ``rated_charts`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("rated_charts")
+
+    @property
+    def rated_charts_desc(self) -> str:
+        """The ``rated_charts_desc`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("rated_charts_desc")
+
+    @property
+    def rated_unrated(self) -> str:
+        """The ``rated_unrated`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("rated_unrated")
+
+    @property
+    def spotlight(self) -> str:
+        """The ``spotlight`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("spotlight")
 
     @property
     def staff_pick_notice(self) -> str:
@@ -1187,6 +1392,97 @@ class Loc(_Group):
         """
         return self._get("make_public_preview_required")
 
+    @property
+    def make_public_confirm_tags(self) -> str:
+        """The ``make_public_confirm_tags`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("make_public_confirm_tags")
+
+    @property
+    def make_public_confirm_notice(self) -> str:
+        """The ``make_public_confirm_notice`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("make_public_confirm_notice")
+
+    @property
+    def notice_option(self) -> str:
+        """The ``notice_option`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("notice_option")
+
+    @property
+    def notice_not_public(self) -> str:
+        """The ``notice_not_public`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("notice_not_public")
+
+    @property
+    def notice_option_desc(self) -> str:
+        """The ``notice_option_desc`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("notice_option_desc")
+
+    @property
+    def notice_option_placeholder(self) -> str:
+        """The ``notice_option_placeholder`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("notice_option_placeholder")
+
+    @property
+    def make_public_difficulty_required(self) -> str:
+        """The ``make_public_difficulty_required`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("make_public_difficulty_required")
+
+    @property
+    def custom_tags(self) -> str:
+        """The ``custom_tags`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("custom_tags")
+
+    def tag_name(self, tag: OfficialTag) -> str:
+        """The name of an official tag: Sonolus's own text when it has one, else its translation.
+
+        Args:
+            tag: The tag.
+
+        Returns:
+            str: The name, or the tag itself when no locale names it.
+        """
+        if tag.sonolus_server_translation:
+            return tag.sonolus_server_translation
+        for mapping in (self._data, self._default):
+            node: Any = mapping
+            for part in tag.name_key.split("."):
+                node = node.get(part) if isinstance(node, dict) else None
+            if isinstance(node, str):
+                return node
+        return tag.tag
+
     def make_public_chart_too_short(self, seconds: float, min_seconds: float) -> str:
         """The ``make_public_chart_too_short`` text with its placeholders filled.
 
@@ -1257,22 +1553,116 @@ class Loc(_Group):
         return self._get("ban_delete_desc")
 
     @property
-    def random_staff_pick(self) -> str:
-        """The ``random_staff_pick`` text.
+    def report_desc(self) -> str:
+        """The ``report_desc`` text.
 
         Returns:
             str: The localized text.
         """
-        return self._get("random_staff_pick")
+        return self._get("report_desc")
 
     @property
-    def random_non_staff_pick(self) -> str:
-        """The ``random_non_staff_pick`` text.
+    def report_reason_placeholder(self) -> str:
+        """The ``report_reason_placeholder`` text.
 
         Returns:
             str: The localized text.
         """
-        return self._get("random_non_staff_pick")
+        return self._get("report_reason_placeholder")
+
+    @property
+    def report_explanation(self) -> str:
+        """The ``report_explanation`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("report_explanation")
+
+    @property
+    def report_explanation_placeholder(self) -> str:
+        """The ``report_explanation_placeholder`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("report_explanation_placeholder")
+
+    @property
+    def report_explanation_desc(self) -> str:
+        """The ``report_explanation_desc`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("report_explanation_desc")
+
+    @property
+    def report_replay_explanation_desc(self) -> str:
+        """The ``report_replay_explanation_desc`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("report_replay_explanation_desc")
+
+    @property
+    def report_explanation_required(self) -> str:
+        """The ``report_explanation_required`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("report_explanation_required")
+
+    def report_too_many(self, limit: int) -> str:
+        """The ``report_too_many`` text with its placeholders filled.
+
+        Args:
+            limit: Most open reports one account may have.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("report_too_many").format(limit=f"{limit:,}")
+
+    def report_reason(self, target: str, reason: str) -> str:
+        """The name of a report reason from ``report_reasons``, ``other`` sharing the generic ``other``.
+
+        Args:
+            target: ``chart`` or ``comment``.
+            reason: Reason id from the backend.
+
+        Returns:
+            str: The name, or the reason id itself when no locale names it.
+        """
+        if reason == "other":
+            return self.other
+        for mapping in (self._data, self._default):
+            node: Any = mapping
+            for part in ("report_reasons", target, reason):
+                node = node.get(part) if isinstance(node, dict) else None
+            if isinstance(node, str):
+                return node
+        return reason
+
+    @property
+    def random_rated_chart(self) -> str:
+        """The ``random_rated_chart`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("random_rated_chart")
+
+    @property
+    def random_unrated_chart(self) -> str:
+        """The ``random_unrated_chart`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("random_unrated_chart")
 
     @property
     def mod_powers(self) -> str:
@@ -1580,6 +1970,25 @@ class Loc(_Group):
         return self._get("use_website_to_upload").format(url=website)
 
 
+def _merged(first: dict[str, Any], then: dict[str, Any]) -> dict[str, Any]:
+    """Overlay one locale mapping on another, group by group.
+
+    Args:
+        first: Mapping whose texts win.
+        then: Mapping filling in what the first lacks.
+
+    Returns:
+        dict[str, Any]: The combined mapping.
+    """
+    combined = dict(then)
+    for key, value in first.items():
+        below = combined.get(key)
+        combined[key] = (
+            _merged(value, below) if isinstance(value, dict) and isinstance(below, dict) else value
+        )
+    return combined
+
+
 class LocaleManager:
     """Loads locale files and resolves Sonolus localization codes.
 
@@ -1587,6 +1996,7 @@ class LocaleManager:
         _directory: Folder holding ``<code>.json`` files.
         _locales: Loaded locales keyed by code.
         _english: The English locale, also the fallback for missing files.
+        _chains: Locales whose missing texts come from a fallback locale, keyed by both codes.
     """
 
     def __init__(self, directory: Path) -> None:
@@ -1597,6 +2007,7 @@ class LocaleManager:
         """
         self._directory = directory
         self._locales: dict[str, Loc] = {}
+        self._chains: dict[tuple[str, str], Loc] = {}
         self._english = self._read("en", {})
         self._locales["en"] = self._english
         for code in SUPPORTED_LOCALES:
@@ -1634,16 +2045,56 @@ class LocaleManager:
         self._locales[code] = loc
         return loc
 
-    def get_messages(self, code: str) -> tuple[Loc, str]:
-        """Resolve a requested code to a supported locale.
+    @staticmethod
+    def _supported(code: str | None) -> str | None:
+        """Normalize a requested code, None when it isn't a supported locale.
 
         Args:
             code: Requested code.
 
         Returns:
-            tuple[Loc, str]: The locale and the normalized code, ``en`` when unsupported.
+            str | None: The supported code, or None.
         """
-        code = LOCALE_ALIASES.get(code, code)
-        if code not in SUPPORTED_LOCALES:
-            code = "en"
-        return self.load(code), code
+        if not code:
+            return None
+        lowered = code.lower()
+        return CANONICAL_LOCALES.get(LOCALE_ALIASES.get(lowered, lowered).lower())
+
+    def resolve(self, code: str, fallback: str | None = None) -> tuple[str, str | None]:
+        """Work out which locale a request reads and which one fills in its missing texts.
+
+        A locale this server doesn't have lacks every text, so the fallback locale stands in for it.
+
+        Args:
+            code: Requested code.
+            fallback: Sonolus fallbackLocalization, None for none.
+
+        Returns:
+            tuple[str, str | None]: The locale, ``en`` when nothing requested is supported, and
+                the fallback, None when English already is the next step.
+        """
+        primary = self._supported(code)
+        second = self._supported(fallback)
+        resolved = primary or second or "en"
+        if second in (resolved, "en"):
+            second = None
+        return resolved, second
+
+    def get_messages(self, code: str, fallback: str | None = None) -> tuple[Loc, str]:
+        """Resolve a request to a locale whose missing texts come from the fallback, then English.
+
+        Args:
+            code: Requested code.
+            fallback: Sonolus fallbackLocalization, None for none.
+
+        Returns:
+            tuple[Loc, str]: The locale and the normalized code of the one it reads first.
+        """
+        resolved, second = self.resolve(code, fallback)
+        if second is None:
+            return self.load(resolved), resolved
+        loc = self._chains.get((resolved, second))
+        if loc is None:
+            loc = Loc(self.load(resolved).data, _merged(self.load(second).data, self._english.data))
+            self._chains[(resolved, second)] = loc
+        return loc, resolved

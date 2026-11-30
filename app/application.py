@@ -1,3 +1,4 @@
+import logging
 import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -9,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.backend.client import BackendClient
+from app.backend.client import BackendClient, BackendError
 from app.banner import Banner
 from app.context import AppContext
 from app.errors import install_error_handlers
@@ -19,7 +20,6 @@ from app.middleware import (
     SonolusVersionMiddleware,
     UnhandledErrorMiddleware,
 )
-from app.replay import load_engine_rules
 from app.repository import Repository
 from app.resources import Resources
 from app.routers import (
@@ -37,6 +37,8 @@ from app.routers import (
     users,
 )
 from app.settings import Config, Constants, load_config, load_constants
+
+logger = logging.getLogger("uc.sonoserver")
 
 CONFIG_ENV = "UC_SONOSERVER_CONFIG"
 CONSTANTS_ENV = "UC_SONOSERVER_CONSTANTS"
@@ -75,7 +77,6 @@ def create_app(config: Config, constants: Constants) -> FastAPI:
         FastAPI: The application.
     """
     locales = LocaleManager(ROOT / "i18n")
-    engine_rules = load_engine_rules(ROOT)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
@@ -97,8 +98,8 @@ def create_app(config: Config, constants: Constants) -> FastAPI:
             password=config.redis.password,
         )
         store = Repository(redis, ROOT)
-        compiled = Resources(ROOT, store, locales, config.server.public_url)
         backend = BackendClient(http, config.backend.url, config.backend.sonoserver_key)
+        compiled = Resources(ROOT, store, locales, config.server.public_url, backend)
         app.state.context = AppContext(
             config=config,
             constants=constants,
@@ -109,9 +110,12 @@ def create_app(config: Config, constants: Constants) -> FastAPI:
             locales=locales,
             resources=compiled,
             banner=Banner(backend, constants.assets.banner_cache_seconds),
-            engine_rules=engine_rules,
         )
-        await compiled.engines("en")
+        # warm the caches, a backend that isn't up yet is retried on the first request
+        try:
+            await compiled.engines("en")
+        except (BackendError, aiohttp.ClientError, TimeoutError) as error:
+            logger.warning("couldn't load the official resources yet: %s", error)
         try:
             yield
         finally:

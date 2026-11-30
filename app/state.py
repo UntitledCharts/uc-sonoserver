@@ -6,13 +6,14 @@ from fastapi import Depends, Request
 from app.context import AppContext, get_context
 from app.localization import Loc
 from app.owoify import handle_uwu
+from app.rated import ALL_TIERS, parse_rated
 
 UWU_LOCALES = ("tr", "en")
 UWU_LEVELS = ("off", "uwu", "owo", "uvu", "max")
 LEVEL_BACKGROUNDS = ("default_or_v3", "default_or_v1", "v1", "v3")
-STAFF_PICK_MODES = ("off", "true", "false")
 CONFIG_QUERIES = (
     "localization",
+    "fallbackLocalization",
     "uwu",
     "levelbg",
     "stpickconfig",
@@ -29,10 +30,11 @@ class RequestState:
 
     Attributes:
         localization: Normalized locale code.
-        loc: Player locale texts.
+        fallback_localization: Sonolus fallbackLocalization, filling in texts the locale lacks.
+        loc: Player locale texts, missing ones from the fallback locale, then English.
         uwu: Owoify level.
         levelbg: Level background choice.
-        staff_pick: Staff pick filter of the configuration.
+        rated: Staff rating tiers the configuration shows.
         particle: Default particle name or ``engine_default``.
         show_resource_buttons: ``1`` to show the resource buttons.
         skin: Default skin theme or ``engine_default``.
@@ -42,10 +44,11 @@ class RequestState:
     """
 
     localization: str
+    fallback_localization: str | None
     loc: Loc
     uwu: str
     levelbg: str
-    staff_pick: str
+    rated: frozenset[int]
     particle: str
     show_resource_buttons: str
     skin: str
@@ -78,17 +81,18 @@ async def build_state(context: AppContext, request: Request) -> RequestState:
     """
     query = request.query_params
     raw_locale = query.get("localization", "en").lower()
+    fallback = query.get("fallbackLocalization", "").lower() or None
     uwu = query.get("uwu", "off").lower() if raw_locale in UWU_LOCALES else "off"
     levelbg = query.get("levelbg", "default_or_v3").lower()
-    staff_pick = query.get("stpickconfig", "off").lower()
+    rated = parse_rated(query.get("stpickconfig"))
     particle = query.get("defaultparticle", ENGINE_DEFAULT).lower()
     show_resource_buttons = query.get("showresourcebuttons", "0")
     skin = query.get("defaultskin", ENGINE_DEFAULT)
-    loc, localization = context.locales.get_messages(raw_locale)
+    loc, localization = context.locales.get_messages(raw_locale, fallback)
     resources = context.resources
     skins = await resources.skins()
     supported_skins = {theme for compiled in skins for theme in compiled.themes}
-    engines = await resources.engines(localization)
+    engines = await resources.engines(localization, fallback)
     engine = query.get("defaultengine", engines[0].item.name)
     particles = await resources.particles()
     if show_resource_buttons not in ("0", "1"):
@@ -97,8 +101,6 @@ async def build_state(context: AppContext, request: Request) -> RequestState:
         levelbg = "default_or_v3"
     if uwu not in UWU_LEVELS:
         uwu = "off"
-    if staff_pick not in STAFF_PICK_MODES:
-        staff_pick = "off"
     if particle != ENGINE_DEFAULT and particle not in {item.item.name for item in particles}:
         particle = ENGINE_DEFAULT
     if engine not in {item.item.name for item in engines}:
@@ -108,10 +110,11 @@ async def build_state(context: AppContext, request: Request) -> RequestState:
     session = request.headers.get("Sonolus-Session") or None
     return RequestState(
         localization=localization,
+        fallback_localization=fallback,
         loc=loc,
         uwu=uwu,
         levelbg=levelbg,
-        staff_pick=staff_pick,
+        rated=ALL_TIERS if rated is None else rated,
         particle=particle,
         show_resource_buttons=show_resource_buttons,
         skin=skin,

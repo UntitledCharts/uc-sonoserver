@@ -1,10 +1,14 @@
+import asyncio
+
 from fastapi import APIRouter, Response
 
 from app.backend.client import QueryValue
 from app.backend.error_text import Site
+from app.backend.models import OfficialTag
 from app.errors import SonolusError
-from app.items import level_kit, uwu_items
+from app.items import known_tags, level_kit, uwu_items
 from app.playlist_filter import Filter, merge_filter, parse_filter
+from app.rated import rated_names, tiers_query
 from app.routers.common import (
     PlaylistSection,
     backend,
@@ -13,7 +17,10 @@ from app.routers.common import (
     respond,
     select_option,
     slider_option,
-    staff_pick_values,
+    multi_option,
+    rated_values,
+    tag_options,
+    tag_query,
     text_option,
     toggle_option,
 )
@@ -50,7 +57,7 @@ async def playlists_info(context: Context, state: State) -> Response:
     loc = state.loc
     resources = context.resources
     banner = await context.banner.get()
-    playlists = await resources.playlists(state.localization)
+    playlists = await resources.playlists(state.localization, state.fallback_localization)
     size = context.constants.lists.resource_section_size
     return respond(
         ServerItemInfo(
@@ -89,6 +96,7 @@ def filter_options(
     params: Filter,
     page: int,
     page_count: int,
+    tags: list[OfficialTag],
 ) -> list[ServerOption]:
     """Build the uploaded charts filter form, prefilled with the current filters.
 
@@ -98,6 +106,7 @@ def filter_options(
         params: Current filters.
         page: Current one-based page.
         page_count: Number of pages.
+        tags: Official tags offered to include or exclude.
 
     Returns:
         list[ServerOption]: The options.
@@ -105,11 +114,7 @@ def filter_options(
     loc = state.loc
     search = loc.search
     limits = constants.search
-    staff_default = (
-        "default"
-        if params["is_default_staff_pick"]
-        else {None: "off", True: "true", False: "false"}[params["staff_pick"]]
-    )
+    rated = params["rated"] if params["rated"] is not None else state.rated
     return [
         slider_option("page", "Page", page, 1, page_count),
         select_option(
@@ -123,12 +128,12 @@ def filter_options(
                 ("PRIVATE", search.VISIBILITY_PRIVATE),
             ],
         ),
-        select_option(
-            "staff_pick",
-            loc.staff_pick,
-            staff_default,
-            staff_pick_values(loc, with_default=True),
-            description=state.owo(search.STAFF_PICK_DESC),
+        multi_option(
+            "rated",
+            loc.rated_charts,
+            rated_values(loc),
+            rated_names(rated),
+            description=state.owo(search.RATED_CHARTS_DESC),
         ),
         text_option(
             "keywords",
@@ -211,12 +216,11 @@ def filter_options(
             0,
             limits.max_count,
         ),
-        text_option(
-            "tags",
-            search.TAGS_COMMA_SEPARATED,
-            ", ".join(params["tags"]) if params["tags"] else "",
-            search.ENTER_TAGS,
-            limits.tags_limit,
+        *tag_options(
+            loc,
+            tags,
+            frozenset(params["tags_include"] or ()),
+            frozenset(params["tags_exclude"] or ()),
         ),
         select_option(
             "sort_by",
@@ -242,19 +246,23 @@ def filter_options(
     ]
 
 
-def search_query(params: Filter, page: int) -> list[tuple[str, QueryValue]]:
+def search_query(
+    params: Filter, page: int, configured: frozenset[int]
+) -> list[tuple[str, QueryValue]]:
     """Build the backend search of the player's own charts.
 
     Args:
         params: Filters.
         page: One-based page.
+        configured: Rated Charts tiers of the configuration, for filters that leave it out.
 
     Returns:
         list[tuple[str, QueryValue]]: Query values.
     """
+    rated = params["rated"] if params["rated"] is not None else configured
     values: dict[str, QueryValue | None] = {
         "page": 0 if params["sort_by"] == "random" else page - 1,
-        "staff_pick": params["staff_pick"],
+        "chart_tiers": tiers_query(rated),
         "min_rating": params["min_rating"],
         "max_rating": params["max_rating"],
         "status": params["level_status"] or "ALL",
@@ -271,12 +279,9 @@ def search_query(params: Filter, page: int) -> list[tuple[str, QueryValue]]:
         "sort_by": params["sort_by"],
         "sort_order": params["sort_order"],
         "meta_includes": params["keywords"],
+        "tag_query": tag_query(params["tags_include"] or [], params["tags_exclude"] or []),
     }
-    query: list[tuple[str, QueryValue]] = [
-        (key, value) for key, value in values.items() if value is not None
-    ]
-    query += [("tags", tag) for tag in params["tags"] or []]
-    return query
+    return [(key, value) for key, value in values.items() if value is not None]
 
 
 @item_router.get("/sonolus/playlists/{item_name}")
@@ -303,10 +308,13 @@ async def playlist_details(item_name: str, context: Context, state: State) -> Re
     params = parse_filter(encoded)
     page = params["page"] or 1
     check_page(page, context.constants.lists.max_page)
-    result = await backend(
-        context.backend.list_charts(state.session, search_query(params, page)),
-        Site.DETAIL,
-        loc,
+    result, tags = await asyncio.gather(
+        backend(
+            context.backend.list_charts(state.session, search_query(params, page, state.rated)),
+            Site.DETAIL,
+            loc,
+        ),
+        known_tags(context),
     )
     kit = await level_kit(context, state)
     levels = [kit.level(chart) for chart in result.items]
@@ -317,7 +325,9 @@ async def playlist_details(item_name: str, context: Context, state: State) -> Re
     shown_pages = max(page_count, 1)
     if page > shown_pages:
         raise invalid_page(loc, page, page_count)
-    playlist = (await context.resources.playlists(state.localization))[0]
+    playlist = (await context.resources.playlists(state.localization, state.fallback_localization))[
+        0
+    ]
     item = playlist.model_copy(update={"name": item_name, "levels": levels})
     return respond(
         ServerItemDetails[PlaylistItem](
@@ -327,7 +337,9 @@ async def playlist_details(item_name: str, context: Context, state: State) -> Re
                     type="filter",
                     title=loc.search.FILTERS(page, shown_pages),
                     requireConfirmation=False,
-                    options=filter_options(state, context.constants, params, page, shown_pages),
+                    options=filter_options(
+                        state, context.constants, params, page, shown_pages, tags
+                    ),
                 )
             ],
             hasCommunity=False,

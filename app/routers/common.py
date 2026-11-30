@@ -1,3 +1,4 @@
+import json
 import logging
 from collections.abc import Awaitable
 from typing import Literal, TypeVar
@@ -8,11 +9,13 @@ from fastapi import Response
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.backend.client import BackendError
+from app.backend.models import OfficialTag, ReportReasons
 from app.backend.error_text import Site, invalid_chart_id, to_sonolus_error
 from app.context import AppContext
 from app.errors import SonolusError
 from app.localization import Loc
 from app.names import chart_id
+from app.rated import RATED_TIERS
 from app.sonolus_core import (
     BackgroundItem,
     EffectItem,
@@ -22,7 +25,11 @@ from app.sonolus_core import (
     PlaylistItem,
     PostItem,
     ReplayItem,
+    ServerForm,
     ServerItemSectionTyped,
+    ServerMultiOption,
+    ServerMultiOptionValue,
+    ServerOption,
     ServerSelectOption,
     ServerSelectOptionValue,
     ServerSliderOption,
@@ -35,7 +42,7 @@ from app.sonolus_core import (
 from app.state import RequestState
 
 OUT_OF_RANGE = "hi stop hitting our api thanks"
-NOTIFY_PERMISSION = "notification.send"
+NO_REASON = "none"
 
 logger = logging.getLogger("uc.sonoserver")
 
@@ -53,17 +60,21 @@ ReplaySection = ServerItemSectionTyped[Literal["replay"], ReplayItem]
 SkinSection = ServerItemSectionTyped[Literal["skin"], SkinItem]
 
 
-class GenericAction(BaseModel):
-    """Values submitted from a form with no options.
+class ReportAction(BaseModel):
+    """Values submitted from a report form or a form with no options.
 
     Attributes:
         model_config: Ignores unknown values.
         type: Action type.
+        reason: Chosen report reason.
+        explanation: The player's own words.
     """
 
     model_config = ConfigDict(extra="ignore")
 
     type: str
+    reason: str | None = None
+    explanation: str | None = None
 
 
 def respond(model: SonolusModel) -> Response:
@@ -95,40 +106,20 @@ async def backend(call: Awaitable[ResultT], site: Site, loc: Loc) -> ResultT:
         raise to_sonolus_error(error, site, loc) from None
 
 
-async def can_notify(context: AppContext, session: str) -> bool:
-    """Check whether the acting player may send staff notifications.
+async def report_reasons(context: AppContext) -> ReportReasons | None:
+    """Fetch the report reasons, treating a backend failure as none so pages still load.
 
     Args:
         context: App context.
-        session: Session of the acting player.
 
     Returns:
-        bool: True when the account holds the notification permission.
+        ReportReasons | None: The reasons, None when the backend couldn't give them.
     """
     try:
-        me = await context.backend.me(session)
-    except (BackendError, aiohttp.ClientError, TimeoutError) as error:
-        logger.warning("could not check the notification permission: %s", error)
-        return False
-    return NOTIFY_PERMISSION in me.account.permissions
-
-
-async def notify(
-    context: AppContext, session: str, account_id: str, title: str, content: str
-) -> None:
-    """Send a staff notification, logging instead of failing the finished action.
-
-    Args:
-        context: App context.
-        session: Session of the acting staff member.
-        account_id: Recipient account id.
-        title: Notification title.
-        content: Notification body.
-    """
-    try:
-        await context.backend.send_notification(session, account_id, title, content)
-    except (BackendError, aiohttp.ClientError, TimeoutError) as error:
-        logger.warning("could not send the %r notification to %s: %s", title, account_id, error)
+        return await context.backend.report_reasons()
+    except (BackendError, aiohttp.ClientError, TimeoutError, ValueError) as error:
+        logger.warning("could not fetch the report reasons: %s", error)
+        return None
 
 
 def require_chart_id(name: str, prefix: str, site: Site, loc: Loc) -> str:
@@ -163,30 +154,36 @@ def require_session(state: RequestState) -> str:
     return state.session
 
 
-def parse_values(values: str) -> dict[str, str]:
+def parse_values(values: str, keep_blank: frozenset[str] = frozenset()) -> dict[str, str]:
     """Parse submitted form values, keeping the first value and dropping blanks.
 
     Args:
         values: Query-string encoded form values.
+        keep_blank: Fields kept when submitted blank, where blank means something.
 
     Returns:
         dict[str, str]: The values.
     """
-    return {key: items[0] for key, items in parse_qs(values).items()}
+    return {
+        key: items[0]
+        for key, items in parse_qs(values, keep_blank_values=True).items()
+        if items[0] or key in keep_blank
+    }
 
 
-def parse_form(model: type[FormT], values: str) -> FormT:
+def parse_form(model: type[FormT], values: str, keep_blank: frozenset[str] = frozenset()) -> FormT:
     """Parse submitted form values into a model.
 
     Args:
         model: Form model.
         values: Query-string encoded form values.
+        keep_blank: Fields kept when submitted blank, where blank means something.
 
     Returns:
         FormT: The form, a 400 error when it is malformed.
     """
     try:
-        return model.model_validate(parse_values(values))
+        return model.model_validate(parse_values(values, keep_blank))
     except ValidationError:
         raise SonolusError(400) from None
 
@@ -257,9 +254,15 @@ def text_option(
 
 
 def text_area_option(
-    query: str, name: str, placeholder: str, limit: int, required: bool
+    query: str,
+    name: str,
+    placeholder: str,
+    limit: int,
+    required: bool,
+    default: str = "",
+    description: str | None = None,
 ) -> ServerTextAreaOption:
-    """Build an empty text area option.
+    """Build a text area option.
 
     Args:
         query: Query key.
@@ -267,6 +270,8 @@ def text_area_option(
         placeholder: Placeholder text.
         limit: Longest value.
         required: Whether a value is required.
+        default: Prefilled value.
+        description: Shown description.
 
     Returns:
         ServerTextAreaOption: The option.
@@ -274,9 +279,10 @@ def text_area_option(
     return ServerTextAreaOption(
         query=query,
         name=name,
+        description=description,
         required=required,
         type="textArea",
-        def_="",
+        def_=default,
         placeholder=placeholder,
         limit=limit,
         shortcuts=[],
@@ -372,19 +378,170 @@ def select_option(
     )
 
 
-def staff_pick_values(loc: Loc, with_default: bool) -> list[tuple[str, str]]:
-    """Return the staff pick filter values.
+def multi_option(
+    query: str,
+    name: str,
+    values: list[tuple[str, str]],
+    selected: frozenset[str] = frozenset(),
+    description: str | None = None,
+) -> ServerMultiOption:
+    """Build a multi-select option.
+
+    Args:
+        query: Query key.
+        name: Shown name.
+        values: Value names and titles.
+        selected: Value names selected by default.
+        description: Shown description.
+
+    Returns:
+        ServerMultiOption: The option.
+    """
+    return ServerMultiOption.model_validate(
+        {
+            "query": query,
+            "name": name,
+            "description": description,
+            "required": False,
+            "type": "multi",
+            "def": [value in selected for value, _ in values],
+            "values": [ServerMultiOptionValue(name=value, title=title) for value, title in values],
+        }
+    )
+
+
+def tag_names(raw: str | None, tags: list[OfficialTag]) -> list[str]:
+    """Read the official tags a multi option selected.
+
+    Args:
+        raw: Comma-separated value names sent by Sonolus.
+        tags: Official tags; names not among them are dropped.
+
+    Returns:
+        list[str]: The selected tags, without repeats.
+    """
+    known = {tag.tag for tag in tags}
+    return list(dict.fromkeys(name for name in (raw or "").split(",") if name in known))
+
+
+def tag_query(include: list[str], exclude: list[str]) -> str | None:
+    """Build the backend's JSON tag expression: every included tag and none of the excluded ones.
+
+    Args:
+        include: Tags charts must have.
+        exclude: Tags charts must not have.
+
+    Returns:
+        str | None: The expression, None when nothing is selected.
+    """
+    parts: list[dict[str, object]] = [{"tag": tag} for tag in include]
+    for tag in exclude:
+        parts.append({"not": {"tag": tag}})
+    if not parts:
+        return None
+    return json.dumps(parts[0] if len(parts) == 1 else {"and": parts}, separators=(",", ":"))
+
+
+def tag_options(
+    loc: Loc,
+    tags: list[OfficialTag],
+    include: frozenset[str] = frozenset(),
+    exclude: frozenset[str] = frozenset(),
+) -> list[ServerMultiOption]:
+    """Build the must-include and must-not-include tag options, none without official tags.
 
     Args:
         loc: Player locale.
-        with_default: Include the ``default`` value first.
+        tags: Official tags.
+        include: Tags selected to include.
+        exclude: Tags selected to exclude.
+
+    Returns:
+        list[ServerMultiOption]: The options.
+    """
+    if not tags:
+        return []
+    values = [(tag.tag, loc.tag_name(tag)) for tag in tags]
+    return [
+        multi_option("tags_include", loc.search.MUST_INCLUDE_TAGS, values, include),
+        multi_option("tags_exclude", loc.search.MUST_NOT_INCLUDE_TAGS, values, exclude),
+    ]
+
+
+def rated_values(loc: Loc) -> list[tuple[str, str]]:
+    """Return the Rated Charts checkboxes.
+
+    Args:
+        loc: Player locale.
 
     Returns:
         list[tuple[str, str]]: Value names and titles.
     """
-    values = [
-        ("off", loc.search.STAFF_PICK_OFF),
-        ("true", loc.search.STAFF_PICK_TRUE),
-        ("false", loc.search.STAFF_PICK_FALSE),
-    ]
-    return [("default", "#DEFAULT"), *values] if with_default else values
+    titles = {
+        "unrated": loc.rated_unrated,
+        "staff_pick": loc.staff_pick,
+        "spotlight": loc.spotlight,
+    }
+    return [(name, titles[name]) for name in RATED_TIERS]
+
+
+def reason_values(
+    loc: Loc, target: Literal["chart", "comment", "resource"], reasons: list[str]
+) -> list[tuple[str, str]]:
+    """Name the report reasons a target accepts.
+
+    Args:
+        loc: Player locale.
+        target: What is reported.
+        reasons: Reason ids from the backend.
+
+    Returns:
+        list[tuple[str, str]]: Value names and titles.
+    """
+    return [(reason, loc.report_reason(target, reason)) for reason in reasons]
+
+
+def report_form(loc: Loc, limit: int, reasons: list[tuple[str, str]] | None) -> ServerForm:
+    """Build a report form: a reason with an optional explanation, or a required explanation alone.
+
+    Args:
+        loc: Player locale.
+        limit: Longest explanation.
+        reasons: Reason names and titles to pick from, None to ask for an explanation alone.
+
+    Returns:
+        ServerForm: The form.
+    """
+    options: list[ServerOption] = []
+    if reasons is not None:
+        options.append(
+            select_option(
+                "reason",
+                "#REASON",
+                NO_REASON,
+                [(NO_REASON, loc.report_reason_placeholder), *reasons],
+                required=True,
+            )
+        )
+    options.append(
+        text_area_option(
+            "explanation",
+            loc.report_explanation,
+            loc.report_explanation_placeholder,
+            limit,
+            reasons is None,
+            description=(
+                loc.report_replay_explanation_desc
+                if reasons is None
+                else loc.report_explanation_desc
+            ),
+        )
+    )
+    return ServerForm(
+        type="report",
+        title="#REPORT",
+        icon="warning",
+        description=loc.report_desc,
+        requireConfirmation=True,
+        options=options,
+    )

@@ -7,7 +7,6 @@ from starlette.requests import HTTPConnection
 from app.backend.client import BackendClient
 from app.banner import Banner
 from app.localization import LocaleManager
-from app.replay import EngineOption
 from app.repository import Repository
 from app.resources import Resources
 from app.settings import Config, Constants
@@ -25,9 +24,8 @@ class AppContext:
         redis: Redis client.
         repository: Blob repository.
         locales: Locale manager.
-        resources: Items compiled from ``files/``.
+        resources: Items compiled from ``files/`` and the backend's official resources.
         banner: Server banner from the backend.
-        engine_rules: Option checks of the rankable engines.
     """
 
     config: Config
@@ -39,7 +37,6 @@ class AppContext:
     locales: LocaleManager
     resources: Resources
     banner: Banner
-    engine_rules: dict[str, list[EngineOption]]
 
 
 def get_context(connection: HTTPConnection) -> AppContext:

@@ -1,14 +1,18 @@
 import asyncio
 import gzip
+import hashlib
 import json
 import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, TypeVar, get_args
 
+from app.backend.client import BackendClient
+from app.backend.models import FileRef, Resource
 from app.localization import LocaleManager
+from app.replay import EngineOption, engine_options
 from app.repository import Repository
 from app.sonolus_core import (
     BackgroundItem,
@@ -22,6 +26,17 @@ from app.sonolus_core import (
 )
 
 ValueT = TypeVar("ValueT")
+
+# the item versions this Sonolus core speaks, resources uploaded under others are left out
+ITEM_VERSIONS: dict[str, Any] = {
+    kind: get_args(model.model_fields["version"].annotation)[0]
+    for kind, model in (
+        ("engine", EngineItem),
+        ("skin", SkinItem),
+        ("particle", ParticleItem),
+        ("effect", EffectItem),
+    )
+}
 
 
 @dataclass(frozen=True)
@@ -39,7 +54,7 @@ class StaticPost:
 
 @dataclass(frozen=True)
 class CompiledParticle:
-    """A particle from ``files/particles``.
+    """An official particle.
 
     Attributes:
         item: The particle item.
@@ -52,7 +67,7 @@ class CompiledParticle:
 
 @dataclass(frozen=True)
 class CompiledSkin:
-    """A skin from ``files/skins``.
+    """An official skin.
 
     Attributes:
         item: The skin item.
@@ -69,7 +84,7 @@ class CompiledSkin:
 
 @dataclass(frozen=True)
 class CompiledEngine:
-    """An engine from ``files/engines``.
+    """An official engine.
 
     Attributes:
         item: The engine item.
@@ -108,6 +123,122 @@ def _read_gzip_json(path: Path) -> dict[str, Any]:
         return json.load(handle)
 
 
+def servable(resource: Resource) -> bool:
+    """Check a resource is on the item version this server's Sonolus core speaks.
+
+    Args:
+        resource: The resource.
+
+    Returns:
+        bool: Whether its item can be built.
+    """
+    return ITEM_VERSIONS.get(resource.kind) == resource.version
+
+
+def _srl(file: FileRef) -> Srl:
+    """Locate a backend file for Sonolus.
+
+    Args:
+        file: The stored file.
+
+    Returns:
+        Srl: Its locator.
+    """
+    return Srl(hash=file.hash, url=file.url)
+
+
+def skin_item(resource: Resource, source: str) -> SkinItem:
+    """Build a skin item from a backend resource.
+
+    Args:
+        resource: The skin.
+        source: Public server URL.
+
+    Returns:
+        SkinItem: The item.
+    """
+    return SkinItem(
+        name=resource.name,
+        source=source,
+        version=ITEM_VERSIONS[resource.kind],
+        title=resource.title,
+        subtitle=resource.subtitle,
+        author=resource.author,
+        tags=[],
+        thumbnail=_srl(resource.thumbnail),
+        data=_srl(resource.files["data"]),
+        texture=_srl(resource.files["texture"]),
+    )
+
+
+def particle_item(resource: Resource, source: str) -> ParticleItem:
+    """Build a particle item from a backend resource.
+
+    Args:
+        resource: The particle.
+        source: Public server URL.
+
+    Returns:
+        ParticleItem: The item.
+    """
+    return ParticleItem(
+        name=resource.name,
+        source=source,
+        version=ITEM_VERSIONS[resource.kind],
+        title=resource.title,
+        subtitle=resource.subtitle,
+        author=resource.author,
+        tags=[],
+        thumbnail=_srl(resource.thumbnail),
+        data=_srl(resource.files["data"]),
+        texture=_srl(resource.files["texture"]),
+    )
+
+
+def effect_item(resource: Resource, source: str) -> EffectItem:
+    """Build an effect item from a backend resource.
+
+    Args:
+        resource: The effect.
+        source: Public server URL.
+
+    Returns:
+        EffectItem: The item.
+    """
+    return EffectItem(
+        name=resource.name,
+        source=source,
+        version=ITEM_VERSIONS[resource.kind],
+        title=resource.title,
+        subtitle=resource.subtitle,
+        author=resource.author,
+        tags=[],
+        thumbnail=_srl(resource.thumbnail),
+        data=_srl(resource.files["data"]),
+        audio=_srl(resource.files["audio"]),
+    )
+
+
+def community_item(resource: Resource, source: str) -> SkinItem | ParticleItem | EffectItem:
+    """Build the item of a resource an account uploaded.
+
+    Args:
+        resource: A skin, particle or effect.
+        source: Public server URL.
+
+    Returns:
+        SkinItem | ParticleItem | EffectItem: The item.
+    """
+    match resource.kind:
+        case "skin":
+            return skin_item(resource, source)
+        case "particle":
+            return particle_item(resource, source)
+        case "effect":
+            return effect_item(resource, source)
+    raise ValueError(f"accounts can't upload {resource.kind} resources")
+
+
 def gzip_bytes(data: bytes) -> bytes:
     """Gzip bytes with a zero timestamp so the hash only depends on the content.
 
@@ -124,20 +255,34 @@ def gzip_bytes(data: bytes) -> bytes:
 
 
 class Resources:
-    """Items compiled from ``files/``, stored in the repository and cached per process.
+    """Server items compiled and cached per process.
+
+    Playlists, posts and backgrounds come from ``files/``, the official engines, skins, particles
+    and effects from the backend.
 
     Attributes:
         _root: Repository root containing ``files/``.
         _repository: Blob repository.
         _locales: Locale manager.
         _source: Public server URL put in every item's source.
-        _cache: Compiled lists keyed by kind and locale.
+        _backend: Backend client.
+        _cache: Compiled file lists keyed by kind and locale.
         _locks: Locks preventing duplicate compiles.
+        _official_from: The backend list the official cache was built from.
+        _servable: Its resources on the item versions this server speaks.
+        _official: Compiled official lists, rebuilt when the backend list refreshes.
+        _configurations: Engine configurations with their overrides applied, keyed by file hash
+            and overrides.
         background_no_scope: Locator of the scope-less default background configuration.
     """
 
     def __init__(
-        self, root: Path, repository: Repository, locales: LocaleManager, source: str
+        self,
+        root: Path,
+        repository: Repository,
+        locales: LocaleManager,
+        source: str,
+        backend: BackendClient,
     ) -> None:
         """Create the compiler.
 
@@ -146,13 +291,19 @@ class Resources:
             repository: Blob repository.
             locales: Locale manager.
             source: Public server URL put in every item's source.
+            backend: Backend client.
         """
         self._root = root
         self._repository = repository
         self._locales = locales
         self._source = source
+        self._backend = backend
         self._cache: dict[str, Any] = {}
         self._locks: dict[str, asyncio.Lock] = {}
+        self._official_from: list[Resource] | None = None
+        self._servable: list[Resource] = []
+        self._official: dict[str, Any] = {}
+        self._configurations: dict[str, dict[str, Any]] = {}
         self.background_no_scope: Srl | None = None
 
     def _folders(self, kind: str) -> list[str]:
@@ -212,16 +363,18 @@ class Resources:
             self._cache[key] = value
             return value
 
-    async def playlists(self, locale: str) -> list[PlaylistItem]:
+    async def playlists(self, locale: str, fallback: str | None = None) -> list[PlaylistItem]:
         """Compile the playlists.
 
         Args:
             locale: Requested locale code.
+            fallback: Locale filling in missing texts before English.
 
         Returns:
             list[PlaylistItem]: The playlists.
         """
-        loc, code = self._locales.get_messages(locale)
+        loc, code = self._locales.get_messages(locale, fallback)
+        chain = self._locales.resolve(locale, fallback)
 
         def replace(value: str) -> str:
             """Fill the playlist text placeholders.
@@ -265,7 +418,7 @@ class Resources:
                 )
             return items
 
-        return await self._cached(f"playlists_{code}", build)
+        return await self._cached(f"playlists_{chain}", build)
 
     async def static_posts(self) -> list[StaticPost]:
         """Compile the announcements.
@@ -301,43 +454,6 @@ class Resources:
 
         return await self._cached("static_posts", build)
 
-    async def effects(self) -> list[EffectItem]:
-        """Compile the effects.
-
-        Returns:
-            list[EffectItem]: The effects.
-        """
-
-        async def build() -> list[EffectItem]:
-            """Read every effect folder.
-
-            Returns:
-                list[EffectItem]: The effects.
-            """
-            items: list[EffectItem] = []
-            for name in self._folders("effects"):
-                folder = f"files/effects/{name}"
-                data = await self._json(f"{folder}/effect.json")
-                if not data.get("enabled", True):
-                    continue
-                items.append(
-                    EffectItem(
-                        name=name,
-                        source=self._source,
-                        version=data["version"],
-                        title=data["title"],
-                        subtitle=data["subtitle"],
-                        author=data["author"],
-                        tags=[],
-                        thumbnail=await self._srl(f"{folder}/thumbnail.png"),
-                        data=await self._srl(f"{folder}/data"),
-                        audio=await self._srl(f"{folder}/audio"),
-                    )
-                )
-            return items
-
-        return await self._cached("effects", build)
-
     async def _no_scope_configuration(self, folder: str) -> Srl | None:
         """Store the default background configuration without its scope.
 
@@ -354,16 +470,18 @@ class Resources:
         digest = await self._repository.add_bytes(gzip_bytes(json.dumps(data).encode("utf-8")))
         return await self._repository.get_srl(digest)
 
-    async def backgrounds(self, locale: str) -> list[BackgroundItem]:
+    async def backgrounds(self, locale: str, fallback: str | None = None) -> list[BackgroundItem]:
         """Compile the backgrounds.
 
         Args:
             locale: Requested locale code.
+            fallback: Locale filling in missing texts before English.
 
         Returns:
             list[BackgroundItem]: The backgrounds in directory order.
         """
-        loc, code = self._locales.get_messages(locale)
+        loc, code = self._locales.get_messages(locale, fallback)
+        chain = self._locales.resolve(locale, fallback)
 
         def replace(value: str) -> str:
             """Fill the background text placeholders.
@@ -414,180 +532,251 @@ class Resources:
                 )
             return items
 
-        return await self._cached(f"backgrounds_{code}", build)
+        return await self._cached(f"backgrounds_{chain}", build)
 
-    async def particles(self) -> list[CompiledParticle]:
-        """Compile the particles.
-
-        Returns:
-            list[CompiledParticle]: The particles, engine-specific ones included.
-        """
-
-        async def build() -> list[CompiledParticle]:
-            """Read every particle folder.
-
-            Returns:
-                list[CompiledParticle]: The particles.
-            """
-            items: list[CompiledParticle] = []
-            for name in self._folders("particles"):
-                folder = f"files/particles/{name}"
-                data = await self._json(f"{folder}/particle.json")
-                if not data.get("enabled", True):
-                    continue
-                item = ParticleItem(
-                    name=name,
-                    source=self._source,
-                    version=data["version"],
-                    title=data["title"],
-                    subtitle=data["subtitle"],
-                    author=data["author"],
-                    tags=[],
-                    thumbnail=await self._srl(f"{folder}/thumbnail.png"),
-                    data=await self._srl(f"{folder}/data"),
-                    texture=await self._srl(f"{folder}/texture"),
-                )
-                items.append(CompiledParticle(item=item, engine_specific=data["engine_specific"]))
-            return items
-
-        return await self._cached("particles", build)
-
-    async def skins(self) -> list[CompiledSkin]:
-        """Compile the skins.
-
-        Returns:
-            list[CompiledSkin]: The skins sorted by title.
-        """
-
-        async def build() -> list[CompiledSkin]:
-            """Read every skin folder.
-
-            Returns:
-                list[CompiledSkin]: The skins.
-            """
-            items: list[CompiledSkin] = []
-            for name in self._folders("skins"):
-                folder = f"files/skins/{name}"
-                data = await self._json(f"{folder}/skin.json")
-                if not data.get("enabled", True):
-                    continue
-                item = SkinItem(
-                    name=name,
-                    source=self._source,
-                    version=data["version"],
-                    title=data["title"],
-                    subtitle=data["subtitle"],
-                    author=data["author"],
-                    tags=[],
-                    thumbnail=await self._srl(f"{folder}/thumbnail.png"),
-                    data=await self._srl(f"{folder}/data"),
-                    texture=await self._srl(f"{folder}/texture"),
-                )
-                items.append(
-                    CompiledSkin(
-                        item=item,
-                        engines=data.get("engines") or [],
-                        themes=data.get("themes") or [],
-                        locale=data.get("locale"),
-                    )
-                )
-            return sorted(items, key=lambda skin: skin.item.title)
-
-        return await self._cached("skins", build)
-
-    async def _engine_configuration(self, folder: str, overrides: dict[str, Any]) -> Srl | None:
-        """Store an engine configuration with its option overrides applied.
+    async def _official_cached(
+        self, key: str, build: Callable[[list[Resource]], Awaitable[ValueT]]
+    ) -> ValueT:
+        """Return a value made from the official resources, rebuilt once the backend list refreshes.
 
         Args:
-            folder: Engine folder.
-            overrides: Option fields to replace, keyed by option name.
+            key: Cache key.
+            build: Makes the value from the official resources.
 
         Returns:
-            Srl | None: The locator.
+            ValueT: The value.
         """
-        path = f"{folder}/EngineConfiguration"
-        if not overrides:
-            return await self._srl(path)
-        data = await asyncio.to_thread(_read_gzip_json, self._root / path)
-        for option in data.get("options", []):
-            if option.get("name") in overrides:
-                option.update(overrides[option["name"]])
+        source = await self._backend.official_resources()
+        if source is not self._official_from:
+            self._official_from = source
+            self._official = {}
+            self._servable = [item for item in source if servable(item)]
+        found = self._servable
+        if key in self._official:
+            return self._official[key]
+        lock = self._locks.setdefault(f"official_{key}", asyncio.Lock())
+        async with lock:
+            if source is self._official_from and key in self._official:
+                return self._official[key]
+            # every list comes from the same backend snapshot, so the engines and their replay rules agree
+            value = await build(found)
+            if source is self._official_from:
+                self._official[key] = value
+            return value
+
+    def _effects_from(self, found: list[Resource]) -> list[EffectItem]:
+        """Make the effects of one backend snapshot.
+
+        Args:
+            found: The snapshot's servable resources.
+
+        Returns:
+            list[EffectItem]: The effects by title.
+        """
+        return [effect_item(item, self._source) for item in found if item.kind == "effect"]
+
+    def _particles_from(self, found: list[Resource]) -> list[CompiledParticle]:
+        """Make the particles of one backend snapshot.
+
+        Args:
+            found: The snapshot's servable resources.
+
+        Returns:
+            list[CompiledParticle]: The particles by title, engine-specific ones included.
+        """
+        return [
+            CompiledParticle(
+                item=particle_item(item, self._source),
+                engine_specific=bool(item.settings.get("engine_specific")),
+            )
+            for item in found
+            if item.kind == "particle"
+        ]
+
+    def _skins_from(self, found: list[Resource]) -> list[CompiledSkin]:
+        """Make the skins of one backend snapshot.
+
+        Args:
+            found: The snapshot's servable resources.
+
+        Returns:
+            list[CompiledSkin]: The skins by title.
+        """
+        return [
+            CompiledSkin(
+                item=skin_item(item, self._source),
+                engines=item.settings.get("engines") or [],
+                themes=item.settings.get("themes") or [],
+                locale=item.settings.get("locale"),
+            )
+            for item in found
+            if item.kind == "skin"
+        ]
+
+    async def effects(self) -> list[EffectItem]:
+        """List the official effects.
+
+        Returns:
+            list[EffectItem]: The effects by title.
+        """
+
+        async def build(found: list[Resource]) -> list[EffectItem]:
+            return self._effects_from(found)
+
+        return await self._official_cached("effects", build)
+
+    async def particles(self) -> list[CompiledParticle]:
+        """List the official particles.
+
+        Returns:
+            list[CompiledParticle]: The particles by title, engine-specific ones included.
+        """
+
+        async def build(found: list[Resource]) -> list[CompiledParticle]:
+            return self._particles_from(found)
+
+        return await self._official_cached("particles", build)
+
+    async def skins(self) -> list[CompiledSkin]:
+        """List the official skins.
+
+        Returns:
+            list[CompiledSkin]: The skins by title.
+        """
+
+        async def build(found: list[Resource]) -> list[CompiledSkin]:
+            return self._skins_from(found)
+
+        return await self._official_cached("skins", build)
+
+    async def _configuration(self, engine: Resource) -> dict[str, Any]:
+        """Read an engine's configuration with its option overrides applied.
+
+        Args:
+            engine: The engine.
+
+        Returns:
+            dict[str, Any]: The configuration.
+        """
+        file = engine.files["configuration"]
+        overrides: dict[str, Any] = engine.settings.get("config_overrides") or {}
+        # the same file with other overrides is another configuration
+        key = f"{file.hash}:{json.dumps(overrides, sort_keys=True)}"
+        cached = self._configurations.get(key)
+        if cached is None:
+            packed = await self._backend.download(file.url)
+            # replay rules come from it, so it has to be the file the backend listed
+            if hashlib.sha1(packed).hexdigest() != file.hash:
+                raise ValueError(f"engine configuration {file.url} doesn't match its hash")
+            cached = await asyncio.to_thread(lambda: json.loads(gzip.decompress(packed)))
+            for option in cached.get("options", []):
+                if option.get("name") in overrides:
+                    option.update(overrides[option["name"]])
+            self._configurations[key] = cached
+        return cached
+
+    async def _engine_configuration(self, engine: Resource) -> Srl:
+        """Locate an engine's configuration, served from here when overrides change it.
+
+        Args:
+            engine: The engine.
+
+        Returns:
+            Srl: The locator.
+        """
+        if not engine.settings.get("config_overrides"):
+            return _srl(engine.files["configuration"])
+        data = await self._configuration(engine)
         encoded = json.dumps(data, ensure_ascii=False).encode("utf-8")
         digest = await self._repository.add_bytes(gzip_bytes(encoded))
-        return await self._repository.get_srl(digest)
+        srl = await self._repository.get_srl(digest)
+        assert srl is not None
+        return srl
 
-    async def engines(self, locale: str) -> list[CompiledEngine]:
-        """Compile the engines with their resources.
+    async def engines(self, locale: str, fallback: str | None = None) -> list[CompiledEngine]:
+        """List the official engines with their resources.
 
         Args:
             locale: Requested locale code.
+            fallback: Locale filling in missing texts before English.
 
         Returns:
             list[CompiledEngine]: The engines in sort order.
         """
-        _, code = self._locales.get_messages(locale)
+        code, second = self._locales.resolve(locale, fallback)
+        backgrounds = await self.backgrounds(code, second)
 
-        async def build() -> list[CompiledEngine]:
-            """Read every engine folder.
-
-            Returns:
-                list[CompiledEngine]: The engines.
-            """
+        async def build(found: list[Resource]) -> list[CompiledEngine]:
+            # the same snapshot the engines come from, a refresh meanwhile can't mix them up
+            skins = self._skins_from(found)
+            effects = self._effects_from(found)
+            particles = self._particles_from(found)
             items: list[CompiledEngine] = []
-            skins = await self.skins()
-            effects = await self.effects()
-            particles = await self.particles()
-            backgrounds = await self.backgrounds(code)
-            for name in self._folders("engines"):
-                folder = f"files/engines/{name}"
-                data = await self._json(f"{folder}/engine.json")
-                if not data.get("enabled", True):
+            for engine in found:
+                if engine.kind != "engine":
                     continue
-                configuration = await self._engine_configuration(
-                    folder, data.get("config_overrides", {})
-                )
-                skin_name = data.get("skin_name_locale", {}).get(code) or data["skin_name"]
+                settings = engine.settings
+                skin_name = (settings.get("skin_locales") or {}).get(code) or settings["skin"]
                 try:
-                    skin = next(skin for skin in skins if skin.item.name == skin_name)
-                    effect = next(item for item in effects if item.name == data["effect_name"])
+                    skin = next(item for item in skins if item.item.name == skin_name)
+                    effect = next(item for item in effects if item.name == settings["effect"])
                     particle = next(
-                        item for item in particles if item.item.name == data["particle_name"]
+                        item for item in particles if item.item.name == settings["particle"]
                     )
                     background = next(
-                        item for item in backgrounds if item.name == data["background_name"]
+                        item for item in backgrounds if item.name == settings["background"]
                     )
                 except StopIteration:
                     raise KeyError(
-                        "StopIteration raised: incorrect key name! Make sure your engine file "
-                        "names and resource file names match."
+                        f"engine {engine.name} points at a skin, effect, particle or background "
+                        "that doesn't exist"
                     ) from None
+                files = engine.files
                 item = EngineItem(
-                    name=name,
+                    name=engine.name,
                     source=self._source,
-                    version=13,
-                    title=data.get("title"),
-                    subtitle=data.get("subtitle"),
-                    author=data.get("author"),
+                    version=ITEM_VERSIONS["engine"],
+                    title=engine.title,
+                    subtitle=engine.subtitle,
+                    author=engine.author,
                     tags=[],
                     skin=skin.item,
                     background=background,
                     effect=effect,
                     particle=particle.item,
-                    thumbnail=await self._srl(f"{folder}/thumbnail.png"),
-                    playData=await self._srl(f"{folder}/EnginePlayData"),
-                    watchData=await self._srl(f"{folder}/EngineWatchData"),
-                    previewData=await self._srl(f"{folder}/EnginePreviewData"),
-                    tutorialData=await self._srl(f"{folder}/EngineTutorialData"),
-                    rom=await self._srl(f"{folder}/EngineRom", required=False),
-                    configuration=configuration,
+                    thumbnail=_srl(engine.thumbnail),
+                    playData=_srl(files["playData"]),
+                    watchData=_srl(files["watchData"]),
+                    previewData=_srl(files["previewData"]),
+                    tutorialData=_srl(files["tutorialData"]),
+                    rom=_srl(files["rom"]) if "rom" in files else None,
+                    configuration=await self._engine_configuration(engine),
                 )
+                order = settings.get("sort_order")
                 items.append(
                     CompiledEngine(
                         item=item,
-                        description=data.get("description"),
-                        sort_order=data.get("engine_sort_order", float("inf")),
+                        description=engine.description or None,
+                        sort_order=float("inf") if order is None else order,
                     )
                 )
             return sorted(items, key=lambda engine: (engine.sort_order, engine.item.title.lower()))
 
-        return await self._cached(f"engines_{code}", build)
+        return await self._official_cached(f"engines_{code}_{second}", build)
+
+    async def engine_rules(self) -> dict[str, list[EngineOption]]:
+        """Build the option checks of every rankable official engine.
+
+        Returns:
+            dict[str, list[EngineOption]]: Options in configuration order, keyed by engine name.
+        """
+
+        async def build(found: list[Resource]) -> dict[str, list[EngineOption]]:
+            rules: dict[str, list[EngineOption]] = {}
+            for engine in found:
+                if engine.kind == "engine" and engine.settings.get("can_be_ranked"):
+                    configuration = await self._configuration(engine)
+                    rules[engine.name] = engine_options(configuration, engine.settings)
+            return rules
+
+        return await self._official_cached("engine_rules", build)

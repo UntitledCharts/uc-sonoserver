@@ -81,7 +81,7 @@ class Repository:
         """Store a file under its hash, keeping older blobs that cached locators may still use.
 
         Args:
-            file: Relative path like ``files/skins/x/data``, optionally with zip members.
+            file: Relative path like ``files/backgrounds/x/data``, optionally with zip members.
             error_on_file_nonexistent: Raise when the file is missing instead of returning None.
 
         Returns:

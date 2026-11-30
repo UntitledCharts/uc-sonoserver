@@ -65,6 +65,7 @@ class Site(StrEnum):
         ACCOUNT_MODERATION: Banning or unbanning an account.
         REPLAY_UPLOAD: Uploading a replay.
         RECORD_DELETE: Deleting a leaderboard record.
+        REPORT: Reporting a level, comment or replay.
     """
 
     DETAIL = "detail"
@@ -81,6 +82,7 @@ class Site(StrEnum):
     ACCOUNT_MODERATION = "account_moderation"
     REPLAY_UPLOAD = "replay_upload"
     RECORD_DELETE = "record_delete"
+    REPORT = "report"
 
 
 @dataclass(frozen=True)
@@ -115,17 +117,25 @@ RULES: dict[Site, SiteRule] = {
     Site.ACCOUNT_MODERATION: SiteRule(text=lambda loc: loc.not_admin),
     Site.REPLAY_UPLOAD: SiteRule(text=lambda loc: loc.unknown_error),
     Site.RECORD_DELETE: SiteRule(text=lambda loc: loc.unknown_error),
+    Site.REPORT: SiteRule(),
 }
 
 
 CODE_TEXTS: dict[str, tuple[int, Callable[[Loc, Mapping[str, Any]], str]]] = {
     "error.chart.preview_required": (409, lambda loc, _: loc.make_public_preview_required),
+    "error.chart.difficulty_required": (409, lambda loc, _: loc.make_public_difficulty_required),
+    "error.chart.notice_not_public": (400, lambda loc, _: loc.notice_not_public),
     "error.chart.too_short": (
         409,
         lambda loc, params: loc.make_public_chart_too_short(
             float(params.get("seconds", 0)), float(params.get("min_seconds", 0))
         ),
     ),
+    "error.report.too_many": (
+        409,
+        lambda loc, params: loc.report_too_many(int(params.get("limit", 0))),
+    ),
+    "error.report.explanation_required": (400, lambda loc, _: loc.report_explanation_required),
 }
 
 

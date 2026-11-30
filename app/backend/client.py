@@ -1,4 +1,5 @@
 import json
+import time
 from collections.abc import Mapping, Sequence
 from typing import Any, TypeVar
 from urllib.parse import quote
@@ -10,7 +11,6 @@ from yarl import URL
 from app.backend.models import (
     Chart,
     ChartDetails,
-    Comment,
     CommentPage,
     GlobalRecord,
     LeaderboardPage,
@@ -18,11 +18,14 @@ from app.backend.models import (
     NewSession,
     Notification,
     NotificationPage,
+    OfficialTag,
     Page,
     Profile,
     PromotionServe,
     RecordDetails,
     ReplaySaved,
+    ReportReasons,
+    Resource,
     SiteAssets,
 )
 
@@ -31,6 +34,12 @@ QueryValue = str | int | float | bool
 Query = Sequence[tuple[str, QueryValue]] | Mapping[str, QueryValue | None]
 
 CHART_LIST = TypeAdapter(list[Chart])
+TAG_LIST = TypeAdapter(list[OfficialTag])
+TAGS_CACHE_SECONDS = 300.0
+REASONS_CACHE_SECONDS = 300.0
+RESOURCE_LIST = TypeAdapter(list[Resource])
+RESOURCE_PAGE = TypeAdapter(Page[Resource])
+RESOURCES_CACHE_SECONDS = 300.0
 GLOBAL_RECORD_LIST = TypeAdapter(list[GlobalRecord])
 
 SONOSERVER_KEY_HEADER = "X-SonoServer-Key"
@@ -103,6 +112,8 @@ class BackendClient:
         _http: Shared aiohttp session.
         _base_url: Backend base URL.
         _sonoserver_key: Value of the X-SonoServer-Key header.
+        _tags: Official tags and when they were fetched, None before the first fetch.
+        _reasons: Report reasons and when they were fetched, None before the first fetch.
     """
 
     def __init__(self, http: aiohttp.ClientSession, base_url: str, sonoserver_key: str) -> None:
@@ -116,6 +127,9 @@ class BackendClient:
         self._http = http
         self._base_url = base_url.rstrip("/")
         self._sonoserver_key = sonoserver_key
+        self._tags: tuple[float, list[OfficialTag]] | None = None
+        self._reasons: tuple[float, ReportReasons] | None = None
+        self._official: tuple[float, list[Resource]] | None = None
 
     async def _request(
         self,
@@ -231,12 +245,12 @@ class BackendClient:
         body = await self._request("GET", "/v1/charts", session=session, query=query)
         return Page[Chart].model_validate_json(body)
 
-    async def random_charts(self, session: str | None, staff_pick: bool | None) -> list[Chart]:
+    async def random_charts(self, session: str | None, chart_tiers: str | None) -> list[Chart]:
         """Pick random public charts.
 
         Args:
             session: Player session.
-            staff_pick: Only picked or unpicked charts, None for both.
+            chart_tiers: Comma-separated staff tiers, empty for none, None for any.
 
         Returns:
             list[Chart]: The charts.
@@ -245,9 +259,201 @@ class BackendClient:
             "GET",
             "/v1/charts/random",
             session=session,
-            query={"staff_pick": staff_pick},
+            query={"chart_tiers": chart_tiers},
         )
         return CHART_LIST.validate_json(body)
+
+    async def official_tags(self) -> list[OfficialTag]:
+        """List the official tags, cached for a few minutes, the stale list when a refresh fails.
+
+        Returns:
+            list[OfficialTag]: The tags, warning tags first.
+        """
+        if self._tags is not None and time.monotonic() - self._tags[0] < TAGS_CACHE_SECONDS:
+            return self._tags[1]
+        try:
+            tags = TAG_LIST.validate_json(await self._request("GET", "/v1/tags"))
+        except (BackendError, aiohttp.ClientError, TimeoutError, ValueError):
+            if self._tags is None:
+                raise
+            return self._tags[1]
+        self._tags = (time.monotonic(), tags)
+        return tags
+
+    async def report_reasons(self) -> ReportReasons:
+        """List the report reasons, cached for a few minutes, the stale ones when a refresh fails.
+
+        Returns:
+            ReportReasons: The reason ids for charts and comments.
+        """
+        if (
+            self._reasons is not None
+            and time.monotonic() - self._reasons[0] < REASONS_CACHE_SECONDS
+        ):
+            return self._reasons[1]
+        try:
+            reasons = ReportReasons.model_validate_json(
+                await self._request("GET", "/v1/reports/reasons")
+            )
+        except (BackendError, aiohttp.ClientError, TimeoutError, ValueError):
+            if self._reasons is None:
+                raise
+            return self._reasons[1]
+        self._reasons = (time.monotonic(), reasons)
+        return reasons
+
+    async def official_resources(self) -> list[Resource]:
+        """List the official resources, cached for a few minutes, the stale list when a refresh fails.
+
+        The same list object comes back until the cache refreshes, so callers can tell when to
+        rebuild what they made from it.
+
+        Returns:
+            list[Resource]: Every official engine, skin, particle and effect.
+        """
+        if (
+            self._official is not None
+            and time.monotonic() - self._official[0] < RESOURCES_CACHE_SECONDS
+        ):
+            return self._official[1]
+        try:
+            found = RESOURCE_LIST.validate_json(
+                await self._request("GET", "/v1/resources/official")
+            )
+        except (BackendError, aiohttp.ClientError, TimeoutError, ValueError):
+            if self._official is None:
+                raise
+            return self._official[1]
+        self._official = (time.monotonic(), found)
+        return found
+
+    async def community_resources(
+        self, kind: str, page: int, keywords: str | None
+    ) -> Page[Resource]:
+        """List one kind of resources accounts uploaded, newest first.
+
+        Args:
+            kind: skin, particle or effect.
+            page: Zero-based page.
+            keywords: Substring of the title, description or author.
+
+        Returns:
+            Page[Resource]: The page.
+        """
+        body = await self._request(
+            "GET",
+            "/v1/resources",
+            query={"kind": kind, "official": False, "page": page, "q": keywords or None},
+        )
+        return RESOURCE_PAGE.validate_json(body)
+
+    async def resource(self, session: str | None, kind: str, name: str) -> Resource:
+        """Return one resource, saying whether the player owns it.
+
+        Args:
+            session: Player session.
+            kind: Resource kind.
+            name: Resource name.
+
+        Returns:
+            Resource: The resource.
+        """
+        body = await self._request(
+            "GET", f"/v1/resources/{segment(kind)}/{segment(name)}", session=session
+        )
+        return Resource.model_validate_json(body)
+
+    async def report_resource(
+        self, session: str | None, kind: str, name: str, reason: str | None, explanation: str | None
+    ) -> None:
+        """Report a community skin, particle or effect.
+
+        Args:
+            session: Player session.
+            kind: Resource kind.
+            name: Resource name.
+            reason: Resource reason id.
+            explanation: The player's own words, None for none.
+        """
+        await self._request(
+            "POST",
+            f"/v1/resources/{segment(kind)}/{segment(name)}/report",
+            session=session,
+            json_body={"reason": reason, "explanation": explanation},
+        )
+
+    async def download(self, url: str) -> bytes:
+        """Download a stored file from its public URL.
+
+        Args:
+            url: Public URL from the backend.
+
+        Returns:
+            bytes: The file.
+        """
+        async with self._http.get(url) as response:
+            response.raise_for_status()
+            return await response.read()
+
+    async def report_chart(
+        self, session: str | None, chart_id: str, reason: str | None, explanation: str | None
+    ) -> None:
+        """Report a chart.
+
+        Args:
+            session: Player session.
+            chart_id: Validated chart id.
+            reason: Chart reason id.
+            explanation: The player's own words, None for none.
+        """
+        await self._request(
+            "POST",
+            f"/v1/charts/{segment(chart_id)}/report",
+            session=session,
+            json_body={"reason": reason, "explanation": explanation},
+        )
+
+    async def report_comment(
+        self,
+        session: str | None,
+        chart_id: str,
+        comment_id: int,
+        reason: str | None,
+        explanation: str | None,
+    ) -> None:
+        """Report a comment.
+
+        Args:
+            session: Player session.
+            chart_id: Validated chart id.
+            comment_id: Comment id.
+            reason: Comment reason id.
+            explanation: The player's own words, None for none.
+        """
+        await self._request(
+            "POST",
+            f"/v1/charts/{segment(chart_id)}/comments/{segment(comment_id)}/report",
+            session=session,
+            json_body={"reason": reason, "explanation": explanation},
+        )
+
+    async def report_record(
+        self, session: str | None, chart_id: str, record_id: int, explanation: str | None
+    ) -> None:
+        """Report a leaderboard record's replay.
+
+        Args:
+            session: Player session.
+            chart_id: Validated chart id.
+            record_id: Record id.
+            explanation: The player's own words, required by the backend.
+        """
+        await self._request(
+            "POST",
+            f"/v1/charts/{segment(chart_id)}/leaderboards/{segment(record_id)}/report",
+            session=session,
+            json_body={"explanation": explanation},
+        )
 
     async def set_like(self, session: str | None, chart_id: str, liked: bool) -> None:
         """Like or unlike a chart.
@@ -282,7 +488,12 @@ class BackendClient:
         await self._request("POST", f"/v1/charts/{segment(chart_id)}/restore", session=session)
 
     async def set_visibility(
-        self, session: str | None, chart_id: str, status: str, force: bool = False
+        self,
+        session: str | None,
+        chart_id: str,
+        status: str,
+        force: bool = False,
+        notice: str | None = None,
     ) -> None:
         """Change a chart's visibility.
 
@@ -291,42 +502,43 @@ class BackendClient:
             chart_id: Validated chart id.
             status: PUBLIC, UNLISTED or PRIVATE.
             force: Make it public without a preview, as staff.
+            notice: Moderator notice to set, blank to clear it, None to keep it.
         """
+        body: dict[str, object] = {"status": status, "force": force}
+        if notice is not None:
+            body["notice"] = notice
         await self._request(
             "PUT",
             f"/v1/charts/{segment(chart_id)}/visibility",
             session=session,
-            json_body={"status": status, "force": force},
+            json_body=body,
         )
 
     async def set_rating(self, session: str | None, chart_id: str, rating: float) -> None:
-        """Change a chart's rating as staff.
+        """Change a chart's rating as staff, through a metadata edit.
 
         Args:
             session: Player session.
             chart_id: Validated chart id.
             rating: New rating.
         """
-        await self._request(
-            "PUT",
-            f"/v1/charts/{segment(chart_id)}/rating",
-            session=session,
-            json_body={"rating": rating},
-        )
+        form = aiohttp.FormData()
+        form.add_field("data", json.dumps({"rating": rating}))
+        await self._request("PATCH", f"/v1/charts/{segment(chart_id)}", session=session, data=form)
 
-    async def set_staff_pick(self, session: str | None, chart_id: str, value: bool) -> None:
-        """Staff pick or unpick a chart.
+    async def set_chart_tier(self, session: str | None, chart_id: str, tier: int) -> None:
+        """Set a chart's staff tier, such as staff picking it.
 
         Args:
             session: Player session.
             chart_id: Validated chart id.
-            value: New flag.
+            tier: 0 not picked, 1 staff pick.
         """
         await self._request(
             "PUT",
-            f"/v1/charts/{segment(chart_id)}/staff-pick",
+            f"/v1/charts/{segment(chart_id)}/tier",
             session=session,
-            json_body={"value": value},
+            json_body={"tier": tier},
         )
 
     async def comments(self, session: str | None, chart_id: str, page: int) -> CommentPage:
@@ -363,23 +575,19 @@ class BackendClient:
             json_body={"content": content},
         )
 
-    async def delete_comment(self, session: str | None, chart_id: str, comment_id: int) -> Comment:
+    async def delete_comment(self, session: str | None, chart_id: str, comment_id: int) -> None:
         """Delete a comment.
 
         Args:
             session: Player session.
             chart_id: Validated chart id.
             comment_id: Comment id.
-
-        Returns:
-            Comment: The deleted comment with its text.
         """
-        body = await self._request(
+        await self._request(
             "DELETE",
             f"/v1/charts/{segment(chart_id)}/comments/{segment(comment_id)}",
             session=session,
         )
-        return Comment.model_validate_json(body)
 
     async def leaderboard(
         self,
@@ -427,25 +635,19 @@ class BackendClient:
         )
         return RecordDetails.model_validate_json(body)
 
-    async def delete_record(
-        self, session: str | None, chart_id: str, record_id: int
-    ) -> RecordDetails:
+    async def delete_record(self, session: str | None, chart_id: str, record_id: int) -> None:
         """Delete a leaderboard record.
 
         Args:
             session: Player session.
             chart_id: Validated chart id.
             record_id: Record id.
-
-        Returns:
-            RecordDetails: The deleted record.
         """
-        body = await self._request(
+        await self._request(
             "DELETE",
             f"/v1/charts/{segment(chart_id)}/leaderboards/{segment(record_id)}",
             session=session,
         )
-        return RecordDetails.model_validate_json(body)
 
     async def recent_records(self, page: int, limit: int) -> Page[GlobalRecord]:
         """List the newest public records.
@@ -530,24 +732,6 @@ class BackendClient:
             "GET", f"/v1/me/notifications/{segment(notification_id)}", session=session
         )
         return Notification.model_validate_json(body)
-
-    async def send_notification(
-        self, session: str | None, account_id: str, title: str, content: str
-    ) -> None:
-        """Send a notification as staff.
-
-        Args:
-            session: Player session of the acting staff member.
-            account_id: Recipient account id.
-            title: Title.
-            content: Body text.
-        """
-        await self._request(
-            "POST",
-            "/v1/notifications",
-            session=session,
-            json_body={"account_id": account_id, "title": title, "content": content},
-        )
 
     async def profile(self, account_id: str) -> Profile:
         """Return a public profile.
