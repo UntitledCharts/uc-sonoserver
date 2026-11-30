@@ -564,6 +564,55 @@ class Resources:
                 self._official[key] = value
             return value
 
+    def _effects_from(self, found: list[Resource]) -> list[EffectItem]:
+        """Make the effects of one backend snapshot.
+
+        Args:
+            found: The snapshot's servable resources.
+
+        Returns:
+            list[EffectItem]: The effects by title.
+        """
+        return [effect_item(item, self._source) for item in found if item.kind == "effect"]
+
+    def _particles_from(self, found: list[Resource]) -> list[CompiledParticle]:
+        """Make the particles of one backend snapshot.
+
+        Args:
+            found: The snapshot's servable resources.
+
+        Returns:
+            list[CompiledParticle]: The particles by title, engine-specific ones included.
+        """
+        return [
+            CompiledParticle(
+                item=particle_item(item, self._source),
+                engine_specific=bool(item.settings.get("engine_specific")),
+            )
+            for item in found
+            if item.kind == "particle"
+        ]
+
+    def _skins_from(self, found: list[Resource]) -> list[CompiledSkin]:
+        """Make the skins of one backend snapshot.
+
+        Args:
+            found: The snapshot's servable resources.
+
+        Returns:
+            list[CompiledSkin]: The skins by title.
+        """
+        return [
+            CompiledSkin(
+                item=skin_item(item, self._source),
+                engines=item.settings.get("engines") or [],
+                themes=item.settings.get("themes") or [],
+                locale=item.settings.get("locale"),
+            )
+            for item in found
+            if item.kind == "skin"
+        ]
+
     async def effects(self) -> list[EffectItem]:
         """List the official effects.
 
@@ -572,7 +621,7 @@ class Resources:
         """
 
         async def build(found: list[Resource]) -> list[EffectItem]:
-            return [effect_item(item, self._source) for item in found if item.kind == "effect"]
+            return self._effects_from(found)
 
         return await self._official_cached("effects", build)
 
@@ -584,14 +633,7 @@ class Resources:
         """
 
         async def build(found: list[Resource]) -> list[CompiledParticle]:
-            return [
-                CompiledParticle(
-                    item=particle_item(item, self._source),
-                    engine_specific=bool(item.settings.get("engine_specific")),
-                )
-                for item in found
-                if item.kind == "particle"
-            ]
+            return self._particles_from(found)
 
         return await self._official_cached("particles", build)
 
@@ -603,16 +645,7 @@ class Resources:
         """
 
         async def build(found: list[Resource]) -> list[CompiledSkin]:
-            return [
-                CompiledSkin(
-                    item=skin_item(item, self._source),
-                    engines=item.settings.get("engines") or [],
-                    themes=item.settings.get("themes") or [],
-                    locale=item.settings.get("locale"),
-                )
-                for item in found
-                if item.kind == "skin"
-            ]
+            return self._skins_from(found)
 
         return await self._official_cached("skins", build)
 
@@ -674,9 +707,10 @@ class Resources:
         backgrounds = await self.backgrounds(code, second)
 
         async def build(found: list[Resource]) -> list[CompiledEngine]:
-            skins = await self.skins()
-            effects = await self.effects()
-            particles = await self.particles()
+            # the same snapshot the engines come from, a refresh meanwhile can't mix them up
+            skins = self._skins_from(found)
+            effects = self._effects_from(found)
+            particles = self._particles_from(found)
             items: list[CompiledEngine] = []
             for engine in found:
                 if engine.kind != "engine":
