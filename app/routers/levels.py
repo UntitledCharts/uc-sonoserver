@@ -8,14 +8,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.backend.client import BackendError, QueryValue
 from app.backend.error_text import Site
-from app.backend.models import ChartDetails, OfficialTag, ServedPromotion
+from app.backend.models import ChartDetails, ChartSpotlight, OfficialTag, ServedPromotion
 from app.client_ip import client_ip
 from app.context import AppContext
 from app.errors import SonolusError
 from app.items import LevelKit, known_tags, level_kit, notice_block, rating_text, uwu_levels
 from app.localization import Loc
 from app.names import promoted_name
-from app.rated import RATED, SPOTLIGHT_TIER, parse_rated, rated_names, tiers_query
+from app.rated import RATED, SPOTLIGHT_TIER, STAFF_PICK_TIER, parse_rated, rated_names, tiers_query
 from app.routers.common import (
     multi_option,
     LevelSection,
@@ -515,11 +515,65 @@ async def levels_create(context: Context, state: State) -> Response:
     raise SonolusError(400, state.loc.use_website_to_upload(context.constants.website_url))
 
 
+def spotlight_actions(
+    details: ChartDetails, state: RequestState, spotlight: ChartSpotlight | None
+) -> list[ServerForm]:
+    """Build the Spotlight nomination and forcing actions staff may use on a level.
+
+    Args:
+        details: The chart with the viewer's permissions.
+        state: Player configuration.
+        spotlight: The chart's nominations, None when the viewer can't nominate.
+
+    Returns:
+        list[ServerForm]: The actions.
+    """
+    loc = state.loc
+    viewer = details.viewer
+    if details.deleted_at is not None:
+        return []
+    lit = details.chart_tier >= SPOTLIGHT_TIER
+    actions: list[ServerForm] = []
+    # nobody nominates their own chart, and only public ones can become Spotlight Charts
+    if spotlight is not None and not spotlight.own and (lit or details.status == "PUBLIC"):
+        count = len(spotlight.removal_nominations if lit else spotlight.nominations)
+        mine = spotlight.removal_nominated if lit else spotlight.nominated
+        kind = "spotlight_removal" if lit else "spotlight"
+        titles = {
+            "spotlight_nominate": loc.spotlight_nominate,
+            "spotlight_withdraw": loc.spotlight_withdraw,
+            "spotlight_removal_nominate": loc.spotlight_removal_nominate,
+            "spotlight_removal_withdraw": loc.spotlight_removal_withdraw,
+        }
+        action = f"{kind}_{'withdraw' if mine else 'nominate'}"
+        actions.append(
+            ServerForm(
+                type=action,
+                title=titles[action](count, spotlight.needed),
+                icon="minus" if mine else "award",
+                requireConfirmation=True,
+                options=[],
+            )
+        )
+    if viewer.staff("chart.force_spotlight"):
+        actions.append(
+            ServerForm(
+                type="spotlight_force_revoke" if lit else "spotlight_force",
+                title=loc.spotlight_force_revoke if lit else loc.spotlight_force,
+                icon="delete" if lit else "award",
+                requireConfirmation=True,
+                options=[],
+            )
+        )
+    return actions
+
+
 def level_actions(
     details: ChartDetails,
     state: RequestState,
     constants: Constants,
     reasons: list[str] | None = None,
+    spotlight: ChartSpotlight | None = None,
 ) -> list[ServerForm]:
     """Build the actions the viewer may use on a level.
 
@@ -528,6 +582,7 @@ def level_actions(
         state: Player configuration.
         constants: Tunables.
         reasons: Chart report reasons, None to leave the report action out.
+        spotlight: The chart's Spotlight nominations, None when the viewer can't nominate.
 
     Returns:
         list[ServerForm]: The actions.
@@ -727,7 +782,8 @@ def level_actions(
                 ],
             )
         )
-    # a spotlight chart only leaves spotlight through removal nominations on the website
+    actions += spotlight_actions(details, state, spotlight)
+    # a Spotlight Chart only leaves Spotlight through removal nominations or forcing it out
     if viewer.staff("chart.tier") and details.chart_tier < SPOTLIGHT_TIER:
         confirm = toggle_option(
             "_", "#CONFIRM", False, description=loc.staff_pick_confirm, required=True
@@ -813,6 +869,11 @@ async def level_details(item_name: str, context: Context, state: State) -> Respo
         details = await backend(context.backend.chart(state.session, chart), Site.DETAIL, loc)
     kit = await level_kit(context, state)
     reasons = await report_reasons(context) if state.session else None
+    spotlight = (
+        await _spotlight(context, state.session, details.id)
+        if state.session and details.viewer.staff("chart.tier")
+        else None
+    )
     item = uwu_levels([kit.level(details, context="level")], state)[0]
     leaderboards = [
         ServerItemLeaderboard(name=name, title=state.owo(getattr(loc.leaderboards, key)))
@@ -823,13 +884,32 @@ async def level_details(item_name: str, context: Context, state: State) -> Respo
             item=item,
             description=with_custom_tags(details, loc),
             actions=level_actions(
-                details, state, context.constants, reasons.chart if reasons else None
+                details, state, context.constants, reasons.chart if reasons else None, spotlight
             ),
             hasCommunity=True,
             leaderboards=leaderboards,
             sections=[],
         )
     )
+
+
+async def _spotlight(context: AppContext, session: str, chart_id: str) -> ChartSpotlight | None:
+    """Read a chart's Spotlight nominations, None when they can't be read.
+
+    The level still opens without them, just without the Spotlight actions.
+
+    Args:
+        context: App context.
+        session: Player session.
+        chart_id: Chart id.
+
+    Returns:
+        ChartSpotlight | None: The nominations.
+    """
+    try:
+        return await context.backend.chart_spotlight(session, chart_id)
+    except (BackendError, aiohttp.ClientError, TimeoutError):
+        return None
 
 
 def valid_constant(value: str | None, constants: Constants) -> bool:
@@ -930,7 +1010,7 @@ async def _change_visibility(
 async def level_submit(
     item_name: str, context: Context, state: State, body: ServerSubmitItemActionRequest
 ) -> Response:
-    """Run a level action: like, delete, restore, visibility, rerate, staff pick or report.
+    """Run a level action: like, delete, restore, visibility, rerate, staff pick, Spotlight or report.
 
     Args:
         item_name: Level name.
@@ -1005,6 +1085,30 @@ async def level_submit(
                 Site.STAFF_PICK,
                 loc,
             )
+            return respond(ServerSubmitItemActionResponse(key="", hashes=[], shouldUpdateItem=True))
+        case (
+            "spotlight_nominate"
+            | "spotlight_withdraw"
+            | "spotlight_removal_nominate"
+            | "spotlight_removal_withdraw"
+        ):
+            chart = require_chart_id(item_name, prefix, Site.SPOTLIGHT, loc)
+            await backend(
+                client.set_spotlight_nomination(
+                    session,
+                    chart,
+                    removal=form.type.startswith("spotlight_removal"),
+                    nominate=form.type.endswith("_nominate"),
+                ),
+                Site.SPOTLIGHT,
+                loc,
+            )
+            return respond(ServerSubmitItemActionResponse(key="", hashes=[], shouldUpdateItem=True))
+        case "spotlight_force" | "spotlight_force_revoke":
+            # forcing it out leaves a staff pick, like enough removal nominations do
+            chart = require_chart_id(item_name, prefix, Site.SPOTLIGHT, loc)
+            tier = SPOTLIGHT_TIER if form.type == "spotlight_force" else STAFF_PICK_TIER
+            await backend(client.set_chart_tier(session, chart, tier), Site.SPOTLIGHT, loc)
             return respond(ServerSubmitItemActionResponse(key="", hashes=[], shouldUpdateItem=True))
         case "report":
             chart = require_chart_id(item_name, prefix, Site.REPORT, loc)

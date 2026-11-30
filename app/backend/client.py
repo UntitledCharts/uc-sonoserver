@@ -11,6 +11,7 @@ from yarl import URL
 from app.backend.models import (
     Chart,
     ChartDetails,
+    ChartSpotlight,
     CommentPage,
     GlobalRecord,
     LeaderboardPage,
@@ -532,13 +533,45 @@ class BackendClient:
         Args:
             session: Player session.
             chart_id: Validated chart id.
-            tier: 0 not picked, 1 staff pick.
+            tier: 0 not picked, 1 staff pick, 2 Spotlight Chart (forced, as is leaving it).
         """
         await self._request(
             "PUT",
             f"/v1/charts/{segment(chart_id)}/tier",
             session=session,
             json_body={"tier": tier},
+        )
+
+    async def chart_spotlight(self, session: str | None, chart_id: str) -> ChartSpotlight:
+        """Read a chart's Spotlight nominations, for staff with chart.tier.
+
+        Args:
+            session: Player session.
+            chart_id: Validated chart id.
+
+        Returns:
+            ChartSpotlight: The nominations and how many it takes.
+        """
+        body = await self._request(
+            "GET", f"/v1/charts/{segment(chart_id)}/spotlight", session=session
+        )
+        return ChartSpotlight.model_validate_json(body)
+
+    async def set_spotlight_nomination(
+        self, session: str | None, chart_id: str, removal: bool, nominate: bool
+    ) -> None:
+        """Nominate a chart for Spotlight or for removal from it, or withdraw the nomination.
+
+        Args:
+            session: Player session.
+            chart_id: Validated chart id.
+            removal: Whether it's a removal nomination.
+            nominate: Nominate, or withdraw.
+        """
+        await self._request(
+            "PUT" if nominate else "DELETE",
+            f"/v1/charts/{segment(chart_id)}/spotlight{'/removal' if removal else ''}",
+            session=session,
         )
 
     async def comments(self, session: str | None, chart_id: str, page: int) -> CommentPage:

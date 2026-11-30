@@ -1257,6 +1257,72 @@ class Loc(_Group):
         """
         return self._get("staff_pick_confirm")
 
+    def spotlight_nominate(self, count: int, needed: int) -> str:
+        """The ``spotlight_nominate`` text with its placeholders filled.
+
+        Args:
+            count: Nominations so far.
+            needed: Nominations it takes.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("spotlight_nominate").format(count=count, needed=needed)
+
+    def spotlight_withdraw(self, count: int, needed: int) -> str:
+        """The ``spotlight_withdraw`` text with its placeholders filled.
+
+        Args:
+            count: Nominations so far.
+            needed: Nominations it takes.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("spotlight_withdraw").format(count=count, needed=needed)
+
+    def spotlight_removal_nominate(self, count: int, needed: int) -> str:
+        """The ``spotlight_removal_nominate`` text with its placeholders filled.
+
+        Args:
+            count: Nominations so far.
+            needed: Nominations it takes.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("spotlight_removal_nominate").format(count=count, needed=needed)
+
+    def spotlight_removal_withdraw(self, count: int, needed: int) -> str:
+        """The ``spotlight_removal_withdraw`` text with its placeholders filled.
+
+        Args:
+            count: Nominations so far.
+            needed: Nominations it takes.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("spotlight_removal_withdraw").format(count=count, needed=needed)
+
+    @property
+    def spotlight_force(self) -> str:
+        """The ``spotlight_force`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("spotlight_force")
+
+    @property
+    def spotlight_force_revoke(self) -> str:
+        """The ``spotlight_force_revoke`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("spotlight_force_revoke")
+
     @property
     def staff_pick_add(self) -> str:
         """The ``staff_pick_add`` text.

@@ -70,6 +70,26 @@ class AccountSummary(BackendModel):
     username: str
 
 
+class ChartSpotlight(BackendModel):
+    """A chart's Spotlight nominations as staff see them.
+
+    Attributes:
+        needed: Nominations that make a chart a Spotlight Chart, or remove it.
+        own: Whether the caller owns or collaborates on it, so may not nominate it.
+        nominations: Nominations for Spotlight.
+        removal_nominations: Nominations for removal from Spotlight.
+        nominated: Whether the caller has nominated it for Spotlight.
+        removal_nominated: Whether the caller has nominated it for removal from Spotlight.
+    """
+
+    needed: int
+    own: bool
+    nominations: list[dict[str, Any]]
+    removal_nominations: list[dict[str, Any]]
+    nominated: bool = False
+    removal_nominated: bool = False
+
+
 class TaggedAccount(AccountSummary):
     """Account reference with the flags shown as tags.
 

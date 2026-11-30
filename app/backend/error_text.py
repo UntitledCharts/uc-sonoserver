@@ -59,6 +59,7 @@ class Site(StrEnum):
         VISIBILITY: Changing a level's visibility.
         RERATE: Rerating a level.
         STAFF_PICK: Adding or removing a staff pick.
+        SPOTLIGHT: Spotlight nominations and forcing a chart in or out of Spotlight.
         COMMENT_POST: Posting a comment.
         COMMENT_DELETE: Deleting a comment.
         NOTIFICATION_OPEN: Opening a notification.
@@ -76,6 +77,7 @@ class Site(StrEnum):
     VISIBILITY = "visibility"
     RERATE = "rerate"
     STAFF_PICK = "staff_pick"
+    SPOTLIGHT = "spotlight"
     COMMENT_POST = "comment_post"
     COMMENT_DELETE = "comment_delete"
     NOTIFICATION_OPEN = "notification_open"
@@ -111,6 +113,7 @@ RULES: dict[Site, SiteRule] = {
     Site.VISIBILITY: SiteRule(text=lambda loc: loc.not_mod_or_owner, statuses=NOT_OWNED),
     Site.RERATE: SiteRule(text=lambda loc: loc.not_mod_or_owner),
     Site.STAFF_PICK: SiteRule(text=lambda loc: loc.not_mod),
+    Site.SPOTLIGHT: SiteRule(text=lambda loc: loc.not_mod),
     Site.COMMENT_POST: SiteRule(text=lambda loc: loc.unknown_error),
     Site.COMMENT_DELETE: SiteRule(text=lambda loc: loc.unknown_error, statuses=NOT_OWNED),
     Site.NOTIFICATION_OPEN: SiteRule(text=lambda loc: loc.not_found),

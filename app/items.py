@@ -311,32 +311,34 @@ class LevelKit:
         update["title"] = self.state.owo(title)
         return self.background.model_copy(update=update)
 
-    def _official_tags(self, chart: Chart, icon: str | None) -> list[Tag]:
-        """Build a chart's difficulty and official tags: the difficulty, then warnings, then the rest.
+    def _official_tags(self, chart: Chart) -> list[Tag]:
+        """Build a chart's official and difficulty tags: warnings, then the difficulty, then the rest.
+
+        Warnings and the difficulty carry an icon, in listings and on the details page alike.
 
         Args:
             chart: The chart.
-            icon: Icon of the difficulty and the tags that aren't warnings.
 
         Returns:
             list[Tag]: The tags.
         """
         state = self.state
-        tags: list[Tag] = []
-        if chart.difficulty:
-            tags.append(
-                Tag(title=DIFFICULTY_TITLES.get(chart.difficulty, chart.difficulty), icon=icon)
-            )
-        infos = [(name, self.official_tags.get(name)) for name in chart.tags]
-        for name, info in sorted(infos, key=lambda pair: not (pair[1] and pair[1].warning)):
+        warnings: list[Tag] = []
+        others: list[Tag] = []
+        for name in chart.tags:
+            info = self.official_tags.get(name)
             title = state.loc.tag_name(info) if info else name
-            tags.append(
-                Tag(
-                    title=title if title.startswith("#") else state.owo(title),
-                    icon="warning" if info and info.warning else icon,
-                )
-            )
-        return tags
+            shown = title if title.startswith("#") else state.owo(title)
+            if info and info.warning:
+                warnings.append(Tag(title=shown, icon="warning"))
+            else:
+                others.append(Tag(title=shown))
+        difficulty = (
+            [Tag(title=DIFFICULTY_TITLES.get(chart.difficulty, chart.difficulty), icon="starHalf")]
+            if chart.difficulty
+            else []
+        )
+        return warnings + difficulty + others
 
     def _tags(self, chart: Chart, context: LevelContext) -> list[Tag]:
         """Build a level's tags.
@@ -363,14 +365,14 @@ class LevelKit:
             Tag(title=str(chart.comment_count), icon="comment"),
         ]
         if context == "list":
-            tags = metadata + self._official_tags(chart, None)
+            tags = metadata + self._official_tags(chart)
         else:
             visibility = {
                 "PUBLIC": Tag(title="#PUBLIC", icon="globe"),
                 "PRIVATE": Tag(title="#PRIVATE", icon="lock"),
                 "UNLISTED": Tag(title=loc.search.VISIBILITY_UNLISTED, icon="unlock"),
             }
-            tags = [visibility[chart.status]] + metadata + self._official_tags(chart, "tag")
+            tags = [visibility[chart.status]] + metadata + self._official_tags(chart)
         if chart.chart_tier >= STAFF_PICK_TIER:
             spotlight = chart.chart_tier >= SPOTLIGHT_TIER
             title = loc.spotlight if spotlight else loc.staff_pick
