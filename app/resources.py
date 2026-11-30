@@ -270,7 +270,8 @@ class Resources:
         _official_from: The backend list the official cache was built from.
         _servable: Its resources on the item versions this server speaks.
         _official: Compiled official lists, rebuilt when the backend list refreshes.
-        _configurations: Engine configurations with their overrides applied, keyed by file hash.
+        _configurations: Engine configurations with their overrides applied, keyed by file hash
+            and overrides.
         background_no_scope: Locator of the scope-less default background configuration.
     """
 
@@ -623,15 +624,17 @@ class Resources:
             dict[str, Any]: The configuration.
         """
         file = engine.files["configuration"]
-        cached = self._configurations.get(file.hash)
+        overrides: dict[str, Any] = engine.settings.get("config_overrides") or {}
+        # the same file with other overrides is another configuration
+        key = f"{file.hash}:{json.dumps(overrides, sort_keys=True)}"
+        cached = self._configurations.get(key)
         if cached is None:
             packed = await self._backend.download(file.url)
             cached = await asyncio.to_thread(lambda: json.loads(gzip.decompress(packed)))
-            overrides: dict[str, Any] = engine.settings.get("config_overrides") or {}
             for option in cached.get("options", []):
                 if option.get("name") in overrides:
                     option.update(overrides[option["name"]])
-            self._configurations[file.hash] = cached
+            self._configurations[key] = cached
         return cached
 
     async def _engine_configuration(self, engine: Resource) -> Srl:

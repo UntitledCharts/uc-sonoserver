@@ -172,6 +172,11 @@ def parse_filter(encoded: str, plain: bool = False) -> Filter:
         for name in ("tags_include", "tags_exclude")
         if name in values
     }
+    # playlist names saved before included and excluded tags carry the tags they include
+    if "tags_include" not in values and "tags" in values:
+        tags["tags_include"] = [
+            tag.strip() for tag in values["tags"].split(",") if tag.strip()
+        ] or None
     min_likes, max_likes = _count(values, "min_likes"), _count(values, "max_likes")
     if min_likes is not None and max_likes is not None and min_likes > max_likes:
         raise _bad_request("min_likes cannot be greater than max_likes.")

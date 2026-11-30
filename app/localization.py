@@ -23,6 +23,8 @@ SUPPORTED_LOCALES = (
 )
 
 LOCALE_ALIASES = {"zhs": "zh-cn", "zht": "zh-TW"}
+# requested codes match whatever their case, then read the locale file's own spelling
+CANONICAL_LOCALES = {code.lower(): code for code in SUPPORTED_LOCALES}
 
 
 class _Group:
@@ -2055,8 +2057,8 @@ class LocaleManager:
         """
         if not code:
             return None
-        code = LOCALE_ALIASES.get(code, code)
-        return code if code in SUPPORTED_LOCALES else None
+        lowered = code.lower()
+        return CANONICAL_LOCALES.get(LOCALE_ALIASES.get(lowered, lowered).lower())
 
     def resolve(self, code: str, fallback: str | None = None) -> tuple[str, str | None]:
         """Work out which locale a request reads and which one fills in its missing texts.
