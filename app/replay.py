@@ -1,16 +1,12 @@
 import base64
 import binascii
-import gzip
 import hashlib
 import hmac
-import json
-import os
 import secrets
 import time
 import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -68,7 +64,7 @@ def make_validator(option: dict[str, Any], engine_data: dict[str, Any]) -> Valid
 
     Args:
         option: Option from the engine configuration, overrides applied.
-        engine_data: The engine's engine.json.
+        engine_data: The engine's settings.
 
     Returns:
         Validator: The check.
@@ -92,35 +88,20 @@ def make_validator(option: dict[str, Any], engine_data: dict[str, Any]) -> Valid
             raise ValueError(f"invalid option type: {other}")
 
 
-def load_engine_rules(root: Path) -> dict[str, list[EngineOption]]:
-    """Build the option checks of every rankable engine in ``files/engines``.
+def engine_options(configuration: dict[str, Any], settings: dict[str, Any]) -> list[EngineOption]:
+    """Build the option checks of a rankable engine.
 
     Args:
-        root: Repository root containing ``files/``.
+        configuration: The engine's configuration, its option overrides applied.
+        settings: The engine's settings, naming the unrankable and standard rankable options.
 
     Returns:
-        dict[str, list[EngineOption]]: Options in configuration order, keyed by engine name.
+        list[EngineOption]: Options in configuration order.
     """
-    rules: dict[str, list[EngineOption]] = {}
-    base = root / "files" / "engines"
-    for name in os.listdir(base):
-        folder = base / name
-        if not folder.is_dir():
-            continue
-        with (folder / "engine.json").open("r", encoding="utf8") as handle:
-            engine_data: dict[str, Any] = json.load(handle)
-        if not engine_data.get("can_be_ranked", False):
-            continue
-        overrides = engine_data.get("config_overrides", {})
-        with gzip.open(folder / "EngineConfiguration", "rb") as handle:
-            configuration: dict[str, Any] = json.load(handle)
-        options: list[EngineOption] = []
-        for option in configuration["options"]:
-            if option["name"] in overrides:
-                option.update(overrides[option["name"]])
-            options.append(EngineOption(option["name"], make_validator(option, engine_data)))
-        rules[name] = options
-    return rules
+    return [
+        EngineOption(option["name"], make_validator(option, settings))
+        for option in configuration["options"]
+    ]
 
 
 def _signature(secret: str, encoded: bytes) -> str:

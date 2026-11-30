@@ -41,6 +41,7 @@ search:
 moderation:
   comment_limit: 1500  # characters per comment
   notice_limit: 1000  # longest moderator notice
+  report_limit: 1000  # longest report explanation, the backend's report_explanation limit
   rerate_limit: 9  # characters in the rerate field, like -999.123
   rerate_bound: 999  # new ratings must be between -999 and 999, the backend's range
   rerate_max_decimals: 3  # decimal places allowed when rerating

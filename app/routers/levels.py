@@ -15,20 +15,23 @@ from app.errors import SonolusError
 from app.items import LevelKit, known_tags, level_kit, notice_block, rating_text, uwu_levels
 from app.localization import Loc
 from app.names import promoted_name
+from app.rated import RATED, SPOTLIGHT_TIER, parse_rated, rated_names, tiers_query
 from app.routers.common import (
+    multi_option,
     LevelSection,
-    NOTIFY_PERMISSION,
     backend,
     check_page,
     invalid_page,
-    notify,
     parse_form,
+    reason_values,
+    report_form,
+    report_reasons,
     require_chart_id,
     require_session,
     respond,
     select_option,
     slider_option,
-    staff_pick_values,
+    rated_values,
     tag_names,
     tag_options,
     tag_query,
@@ -95,6 +98,8 @@ class LevelAction(BaseModel):
         notice: Moderator notice written with a staff visibility change.
         force: Staff make public without a preview.
         confirmed: The ``#CONFIRM`` toggle.
+        reason: Chosen report reason.
+        explanation: Report explanation.
     """
 
     model_config = ConfigDict(extra="ignore")
@@ -113,18 +118,8 @@ class LevelAction(BaseModel):
     notice: str | None = None
     force: bool = False
     confirmed: bool = Field(default=False, alias="_")
-
-
-def chart_tier_filter(mode: str) -> int | None:
-    """Turn a staff pick mode into the backend's chart tier filter.
-
-    Args:
-        mode: ``off``, ``true`` or ``false``.
-
-    Returns:
-        int | None: 1 for staff picks, 0 for the rest, None for no filter.
-    """
-    return {"true": 1, "false": 0}.get(mode)
+    reason: str | None = None
+    explanation: str | None = None
 
 
 def with_custom_tags(details: ChartDetails, loc: Loc) -> str | None:
@@ -200,12 +195,12 @@ def search_options(
     limits = constants.search
     options: list[ServerOption] = [
         text_option("keywords", "#KEYWORDS", "", search.ENTER_TEXT, limits.keywords_limit),
-        select_option(
-            "staff_pick",
-            loc.staff_pick,
-            "default",
-            staff_pick_values(loc, with_default=True),
-            description=state.owo(search.STAFF_PICK_DESC),
+        multi_option(
+            "rated",
+            loc.rated_charts,
+            rated_values(loc),
+            rated_names(state.rated),
+            description=state.owo(search.RATED_CHARTS_DESC),
         ),
         slider_option(
             "min_rating",
@@ -300,19 +295,23 @@ async def levels_info(context: Context, state: State, request: Request) -> Respo
     loc = state.loc
     session = state.session
     client = context.backend
-    mode = state.staff_pick
-    tier_filter = chart_tier_filter(mode)
-    picks_only = mode in ("off", "false")
+    tier_filter = tiers_query(state.rated)
+    # one chart of the other kind for some variety: a rated one while unrated ones show
+    rated_pick = 0 in state.rated
     random_charts, newest, picks, popular, promotion, tags = await asyncio.gather(
         backend(client.random_charts(session, tier_filter), Site.DETAIL, loc),
         backend(
-            client.list_charts(session, {"sort_by": "published_at", "chart_tier": tier_filter}),
+            client.list_charts(session, {"sort_by": "published_at", "chart_tiers": tier_filter}),
             Site.DETAIL,
             loc,
         ),
-        backend(client.random_charts(session, 1 if picks_only else 0), Site.DETAIL, loc),
         backend(
-            client.list_charts(session, {"sort_by": "decaying_likes", "chart_tier": tier_filter}),
+            client.random_charts(session, tiers_query(RATED if rated_pick else frozenset({0}))),
+            Site.DETAIL,
+            loc,
+        ),
+        backend(
+            client.list_charts(session, {"sort_by": "decaying_likes", "chart_tiers": tier_filter}),
             Site.DETAIL,
             loc,
         ),
@@ -334,9 +333,9 @@ async def levels_info(context: Context, state: State, request: Request) -> Respo
         )
     sections += [
         LevelSection(
-            title=loc.random_staff_pick if picks_only else loc.random_non_staff_pick,
+            title=loc.random_rated_chart if rated_pick else loc.random_unrated_chart,
             icon="trophy",
-            description=state.owo(loc.staff_pick_desc if picks_only else loc.non_staff_pick_desc),
+            description=state.owo(loc.staff_pick_desc if rated_pick else loc.random_unrated_desc),
             itemType="level",
             items=uwu_levels([kit.level(picks[0])] if picks else [], state),
         ),
@@ -392,7 +391,7 @@ async def levels_list(
     request: Request,
     type: Literal["quick", "advanced"] = "quick",
     page: Annotated[int, Query(ge=0)] = 0,
-    staff_pick: Literal["default", "off", "true", "false"] = "default",
+    rated: str | None = None,
     min_rating: int | None = None,
     max_rating: int | None = None,
     tags_include: str | None = None,
@@ -420,7 +419,7 @@ async def levels_list(
         request: Current request.
         type: ``quick`` keyword search or ``advanced`` search.
         page: Zero-based page.
-        staff_pick: Staff pick filter, ``default`` for the configured one.
+        rated: Checked Rated Charts tiers, comma-separated; the configured ones when left out.
         min_rating: Lowest rating.
         max_rating: Highest rating.
         tags_include: Comma-separated official tags levels must have.
@@ -445,15 +444,15 @@ async def levels_list(
     """
     loc = state.loc
     check_page(page, context.constants.lists.max_page)
-    mode = staff_pick if staff_pick != "default" else state.staff_pick
-    tier_filter = chart_tier_filter(mode)
+    tiers = parse_rated(rated) if type == "advanced" else None
+    tier_filter = tiers_query(state.rated if tiers is None else tiers)
     query: list[tuple[str, QueryValue]] = []
     if type == "quick":
         query += [("page", page), ("sort_by", "published_at")]
         if keywords:
             query.append(("meta_includes", keywords))
         if tier_filter is not None:
-            query.append(("chart_tier", tier_filter))
+            query.append(("chart_tiers", tier_filter))
     else:
         tags = (
             await backend(context.backend.official_tags(), Site.DETAIL, loc)
@@ -462,7 +461,7 @@ async def levels_list(
         )
         values: dict[str, QueryValue | None] = {
             "page": 0 if sort_by == "random" else page,
-            "chart_tier": tier_filter,
+            "chart_tiers": tier_filter,
             "min_rating": min_rating,
             "max_rating": max_rating,
             "status": level_status,
@@ -517,7 +516,10 @@ async def levels_create(context: Context, state: State) -> Response:
 
 
 def level_actions(
-    details: ChartDetails, state: RequestState, constants: Constants
+    details: ChartDetails,
+    state: RequestState,
+    constants: Constants,
+    reasons: list[str] | None = None,
 ) -> list[ServerForm]:
     """Build the actions the viewer may use on a level.
 
@@ -525,6 +527,7 @@ def level_actions(
         details: The chart with the viewer's permissions.
         state: Player configuration.
         constants: Tunables.
+        reasons: Chart report reasons, None to leave the report action out.
 
     Returns:
         list[ServerForm]: The actions.
@@ -724,7 +727,8 @@ def level_actions(
                 ],
             )
         )
-    if viewer.staff("chart.tier"):
+    # a spotlight chart only leaves spotlight through removal nominations on the website
+    if viewer.staff("chart.tier") and details.chart_tier < SPOTLIGHT_TIER:
         confirm = toggle_option(
             "_", "#CONFIRM", False, description=loc.staff_pick_confirm, required=True
         )
@@ -748,6 +752,20 @@ def level_actions(
                     options=[confirm],
                 )
             )
+    if (
+        state.session
+        and reasons
+        and details.deleted_at is None
+        and not viewer.is_owner
+        and not viewer.chart_permissions
+    ):
+        actions.append(
+            report_form(
+                loc,
+                constants.moderation.report_limit,
+                reason_values(loc, "chart", reasons),
+            )
+        )
     return actions
 
 
@@ -794,6 +812,7 @@ async def level_details(item_name: str, context: Context, state: State) -> Respo
         chart = require_chart_id(item_name, prefix, Site.DETAIL, loc)
         details = await backend(context.backend.chart(state.session, chart), Site.DETAIL, loc)
     kit = await level_kit(context, state)
+    reasons = await report_reasons(context) if state.session else None
     item = uwu_levels([kit.level(details, context="level")], state)[0]
     leaderboards = [
         ServerItemLeaderboard(name=name, title=state.owo(getattr(loc.leaderboards, key)))
@@ -803,7 +822,9 @@ async def level_details(item_name: str, context: Context, state: State) -> Respo
         ServerItemDetails[LevelItem](
             item=item,
             description=with_custom_tags(details, loc),
-            actions=level_actions(details, state, context.constants),
+            actions=level_actions(
+                details, state, context.constants, reasons.chart if reasons else None
+            ),
             hasCommunity=True,
             leaderboards=leaderboards,
             sections=[],
@@ -845,7 +866,7 @@ async def _change_visibility(
     notice: str | None = None,
     confirm_notice: bool = False,
 ) -> None:
-    """Change a level's visibility, notifying the owner when staff hides it.
+    """Change a level's visibility.
 
     Args:
         context: App context.
@@ -903,48 +924,13 @@ async def _change_visibility(
         Site.VISIBILITY,
         loc,
     )
-    viewer = details.viewer
-    if target != "PUBLIC" and not viewer.manages_visibility and viewer.staff(NOTIFY_PERMISSION):
-        kept = details.notice if sent_notice is None else sent_notice
-        content = f"#CHART_VISIBILITY_CHANGED\n{target}\n{details.title}"
-        await notify(
-            context,
-            session,
-            details.owner.id,
-            "Chart Visibility Update",
-            f"{content}\n{kept}" if kept else content,
-        )
-
-
-async def _delete(context: AppContext, loc: Loc, session: str, item_name: str) -> None:
-    """Delete a level, notifying the owner when staff deletes it.
-
-    Args:
-        context: App context.
-        loc: Player locale.
-        session: Player session.
-        item_name: Level name.
-    """
-    chart = require_chart_id(item_name, context.config.sonolus.chart_prefix, Site.CHART_DELETE, loc)
-    details = await backend(
-        context.backend.chart(session, chart, preview=True), Site.CHART_DELETE, loc
-    )
-    await backend(context.backend.delete_chart(session, chart), Site.CHART_DELETE, loc)
-    if not details.viewer.is_owner and details.viewer.staff(NOTIFY_PERMISSION):
-        await notify(
-            context,
-            session,
-            details.owner.id,
-            "Chart Deleted",
-            f"#CHART_DELETED\n{details.title}",
-        )
 
 
 @item_router.post("/sonolus/levels/{item_name}/submit")
 async def level_submit(
     item_name: str, context: Context, state: State, body: ServerSubmitItemActionRequest
 ) -> Response:
-    """Run a level action: like, delete, restore, visibility, rerate or staff pick.
+    """Run a level action: like, delete, restore, visibility, rerate, staff pick or report.
 
     Args:
         item_name: Level name.
@@ -966,7 +952,8 @@ async def level_submit(
             await backend(client.set_like(session, chart, form.type == "like"), Site.LIKE, loc)
             return respond(ServerSubmitItemActionResponse(key="", hashes=[], shouldUpdateItem=True))
         case "delete":
-            await _delete(context, loc, session, item_name)
+            chart = require_chart_id(item_name, prefix, Site.CHART_DELETE, loc)
+            await backend(client.delete_chart(session, chart), Site.CHART_DELETE, loc)
             return respond(ServerSubmitItemActionResponse(key="", hashes=[], shouldRemoveItem=True))
         case "undelete":
             chart = require_chart_id(item_name, prefix, Site.CHART_RESTORE, loc)
@@ -1019,4 +1006,12 @@ async def level_submit(
                 loc,
             )
             return respond(ServerSubmitItemActionResponse(key="", hashes=[], shouldUpdateItem=True))
+        case "report":
+            chart = require_chart_id(item_name, prefix, Site.REPORT, loc)
+            await backend(
+                client.report_chart(session, chart, form.reason, form.explanation),
+                Site.REPORT,
+                loc,
+            )
+            return respond(ServerSubmitItemActionResponse(key="", hashes=[]))
     raise SonolusError(404, loc.not_found)

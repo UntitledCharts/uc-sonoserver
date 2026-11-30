@@ -78,7 +78,9 @@ async def result_submit(
         raise SonolusError(403, loc.leaderboards.YOU_ARE_BANNED)
     engines = {
         engine.item.name: engine.item
-        for engine in await context.resources.engines(state.localization)
+        for engine in await context.resources.engines(
+            state.localization, state.fallback_localization
+        )
     }
     server = engines[state.engine]
     client = body.replay.level.engine
@@ -204,7 +206,7 @@ async def _save_replay(
     ):
         raise SonolusError(400)
     speed = validate_replay_config(
-        context.engine_rules,
+        await context.resources.engine_rules(),
         replay_config,
         key.engine_name,
         limits.max_config_decompressed_size,

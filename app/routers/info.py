@@ -5,6 +5,7 @@ from fastapi import APIRouter, Response
 from pydantic import ValidationError
 
 from app.backend.client import BackendError
+from app.backend.models import Me
 from app.sonolus_core import (
     ServerConfiguration,
     ServerInfo,
@@ -13,7 +14,8 @@ from app.sonolus_core import (
     ServerInfoItemButton,
     ServerOption,
 )
-from app.routers.common import respond, select_option, staff_pick_values, toggle_option
+from app.rated import RATED_TIERS
+from app.routers.common import multi_option, rated_values, respond, select_option, toggle_option
 from app.state import UWU_LOCALES, Context, State
 
 router = APIRouter()
@@ -41,6 +43,23 @@ async def server_info(context: Context, state: State) -> Response:
     resources = context.resources
     logged_in = bool(state.session)
     banner = await context.banner.get()
+    me: Me | None = None
+    if state.session:
+        try:
+            me = await context.backend.me(state.session)
+        except BackendError:
+            pass
+        except (aiohttp.ClientError, TimeoutError, ValidationError):
+            logger.exception("could not load the account for the server info")
+    unread = me.unread_notifications if me is not None else 0
+    critical = me.unread_critical_notifications if me is not None else 0
+    notifications_button = ServerInfoItemButton(
+        type="post",
+        title=loc.notification.NOTIFICATION,
+        icon="comment",
+        badgeCount=unread or None,
+        infoType="notifications",
+    )
     buttons: list[ServerInfoButton] = [
         ServerInfoAuthenticationButton(type="authentication"),
         ServerInfoItemButton(
@@ -51,14 +70,7 @@ async def server_info(context: Context, state: State) -> Response:
         ),
     ]
     if logged_in:
-        buttons.append(
-            ServerInfoItemButton(
-                type="post",
-                title=loc.notification.NOTIFICATION,
-                icon="comment",
-                infoType="notifications",
-            )
-        )
+        buttons.append(notifications_button)
     buttons += [
         ServerInfoItemButton(type="level"),
         ServerInfoItemButton(type="replay"),
@@ -103,7 +115,7 @@ async def server_info(context: Context, state: State) -> Response:
             description=state.owo(loc.background.USEBACKGROUNDDESC),
         )
     )
-    engines = await resources.engines(state.localization)
+    engines = await resources.engines(state.localization, state.fallback_localization)
     options.append(
         select_option(
             "defaultengine",
@@ -142,53 +154,40 @@ async def server_info(context: Context, state: State) -> Response:
         )
     )
     options.append(
-        select_option(
+        multi_option(
             "stpickconfig",
-            loc.staff_pick,
-            "off",
-            staff_pick_values(loc, with_default=False),
-            description=state.owo(loc.search.STAFF_PICK_CONFIG_DESC + "\n" + loc.staff_pick_desc),
+            loc.rated_charts,
+            rated_values(loc),
+            frozenset(RATED_TIERS),
+            description=state.owo(loc.rated_charts_desc + "\n" + loc.staff_pick_desc),
         )
     )
     options.append(toggle_option("showresourcebuttons", loc.show_resource_buttons, False))
 
     base_description = loc.server_description or context.config.sonolus.description
     description: str | None = None
-    if state.session:
-        try:
-            me = await context.backend.me(state.session)
-        except BackendError:
-            me = None
-        except (aiohttp.ClientError, TimeoutError, ValidationError):
-            logger.exception("could not load the account for the server info")
-            me = None
-        if me is not None:
-            unread = me.unread_notifications
-            description = base_description + SEPARATOR + "\n" + loc.welcome(me.account.username)
-            if unread == 1:
-                notice = loc.notifications_singular(unread)
-            elif unread > 0:
-                notice = loc.notifications_plural(unread)
+    if me is not None:
+        description = base_description + SEPARATOR + "\n" + loc.welcome(me.account.username)
+        if critical == 1:
+            notice = loc.notifications_singular(critical)
+        elif critical > 1:
+            notice = loc.notifications_plural(critical)
+        elif unread == 1:
+            notice = loc.unread_notifications_singular(unread)
+        elif unread > 1:
+            notice = loc.unread_notifications_plural(unread)
+        else:
+            notice = loc.notification.none
+        description += "\n\n" + notice
+        if critical > 0:
+            buttons = [notifications_button]
+        description += SEPARATOR + "\n" + loc.find_in_playlists
+        if me.account.is_mod:
+            description += SEPARATOR
+            if me.account.is_admin:
+                description += f"\n{loc.is_admin}\n\n{loc.admin_powers}\n{loc.mod_powers}"
             else:
-                notice = loc.notification.none
-            description += "\n\n" + notice
-            if unread > 0:
-                buttons = [
-                    ServerInfoItemButton(
-                        type="post",
-                        title=loc.notification.NOTIFICATION,
-                        icon="comment",
-                        badgeCount=unread,
-                        infoType="notifications",
-                    )
-                ]
-            description += SEPARATOR + "\n" + loc.find_in_playlists
-            if me.account.is_mod:
-                description += SEPARATOR
-                if me.account.is_admin:
-                    description += f"\n{loc.is_admin}\n\n{loc.admin_powers}\n{loc.mod_powers}"
-                else:
-                    description += f"\n{loc.is_mod}\n\n{loc.mod_powers}"
+                description += f"\n{loc.is_mod}\n\n{loc.mod_powers}"
     if description is None:
         description = base_description + SEPARATOR + "\n" + loc.not_logged_in
 

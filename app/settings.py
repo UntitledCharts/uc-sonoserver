@@ -239,6 +239,7 @@ class ModerationConstants(_Section):
     Attributes:
         comment_limit: Longest comment text.
         notice_limit: Longest moderator notice.
+        report_limit: Longest report explanation.
         rerate_limit: Longest rating text in the rerate form.
         rerate_bound: Ratings must be between minus this and this, inclusive.
         rerate_max_decimals: Most decimal places a new rating may have.
@@ -246,6 +247,7 @@ class ModerationConstants(_Section):
 
     comment_limit: int
     notice_limit: int
+    report_limit: int
     rerate_limit: int
     rerate_bound: int
     rerate_max_decimals: int

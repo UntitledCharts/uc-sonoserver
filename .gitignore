@@ -224,7 +224,6 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-.OLD/
 config.yml
 .vscode/
 scripts/generate_sonolus_core/node_modules/

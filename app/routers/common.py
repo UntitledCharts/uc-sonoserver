@@ -9,12 +9,13 @@ from fastapi import Response
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.backend.client import BackendError
-from app.backend.models import OfficialTag
+from app.backend.models import OfficialTag, ReportReasons
 from app.backend.error_text import Site, invalid_chart_id, to_sonolus_error
 from app.context import AppContext
 from app.errors import SonolusError
 from app.localization import Loc
 from app.names import chart_id
+from app.rated import RATED_TIERS
 from app.sonolus_core import (
     BackgroundItem,
     EffectItem,
@@ -24,9 +25,11 @@ from app.sonolus_core import (
     PlaylistItem,
     PostItem,
     ReplayItem,
+    ServerForm,
     ServerItemSectionTyped,
     ServerMultiOption,
     ServerMultiOptionValue,
+    ServerOption,
     ServerSelectOption,
     ServerSelectOptionValue,
     ServerSliderOption,
@@ -39,7 +42,7 @@ from app.sonolus_core import (
 from app.state import RequestState
 
 OUT_OF_RANGE = "hi stop hitting our api thanks"
-NOTIFY_PERMISSION = "notification.send"
+NO_REASON = "none"
 
 logger = logging.getLogger("uc.sonoserver")
 
@@ -57,17 +60,21 @@ ReplaySection = ServerItemSectionTyped[Literal["replay"], ReplayItem]
 SkinSection = ServerItemSectionTyped[Literal["skin"], SkinItem]
 
 
-class GenericAction(BaseModel):
-    """Values submitted from a form with no options.
+class ReportAction(BaseModel):
+    """Values submitted from a report form or a form with no options.
 
     Attributes:
         model_config: Ignores unknown values.
         type: Action type.
+        reason: Chosen report reason.
+        explanation: The player's own words.
     """
 
     model_config = ConfigDict(extra="ignore")
 
     type: str
+    reason: str | None = None
+    explanation: str | None = None
 
 
 def respond(model: SonolusModel) -> Response:
@@ -99,40 +106,20 @@ async def backend(call: Awaitable[ResultT], site: Site, loc: Loc) -> ResultT:
         raise to_sonolus_error(error, site, loc) from None
 
 
-async def can_notify(context: AppContext, session: str) -> bool:
-    """Check whether the acting player may send staff notifications.
+async def report_reasons(context: AppContext) -> ReportReasons | None:
+    """Fetch the report reasons, treating a backend failure as none so pages still load.
 
     Args:
         context: App context.
-        session: Session of the acting player.
 
     Returns:
-        bool: True when the account holds the notification permission.
+        ReportReasons | None: The reasons, None when the backend couldn't give them.
     """
     try:
-        me = await context.backend.me(session)
-    except (BackendError, aiohttp.ClientError, TimeoutError) as error:
-        logger.warning("could not check the notification permission: %s", error)
-        return False
-    return NOTIFY_PERMISSION in me.account.permissions
-
-
-async def notify(
-    context: AppContext, session: str, account_id: str, title: str, content: str
-) -> None:
-    """Send a staff notification, logging instead of failing the finished action.
-
-    Args:
-        context: App context.
-        session: Session of the acting staff member.
-        account_id: Recipient account id.
-        title: Notification title.
-        content: Notification body.
-    """
-    try:
-        await context.backend.send_notification(session, account_id, title, content)
-    except (BackendError, aiohttp.ClientError, TimeoutError) as error:
-        logger.warning("could not send the %r notification to %s: %s", title, account_id, error)
+        return await context.backend.report_reasons()
+    except (BackendError, aiohttp.ClientError, TimeoutError, ValueError) as error:
+        logger.warning("could not fetch the report reasons: %s", error)
+        return None
 
 
 def require_chart_id(name: str, prefix: str, site: Site, loc: Loc) -> str:
@@ -481,19 +468,80 @@ def tag_options(
     ]
 
 
-def staff_pick_values(loc: Loc, with_default: bool) -> list[tuple[str, str]]:
-    """Return the staff pick filter values.
+def rated_values(loc: Loc) -> list[tuple[str, str]]:
+    """Return the Rated Charts checkboxes.
 
     Args:
         loc: Player locale.
-        with_default: Include the ``default`` value first.
 
     Returns:
         list[tuple[str, str]]: Value names and titles.
     """
-    values = [
-        ("off", loc.search.STAFF_PICK_OFF),
-        ("true", loc.search.STAFF_PICK_TRUE),
-        ("false", loc.search.STAFF_PICK_FALSE),
-    ]
-    return [("default", "#DEFAULT"), *values] if with_default else values
+    titles = {
+        "unrated": loc.rated_unrated,
+        "staff_pick": loc.staff_pick,
+        "spotlight": loc.spotlight,
+    }
+    return [(name, titles[name]) for name in RATED_TIERS]
+
+
+def reason_values(
+    loc: Loc, target: Literal["chart", "comment", "resource"], reasons: list[str]
+) -> list[tuple[str, str]]:
+    """Name the report reasons a target accepts.
+
+    Args:
+        loc: Player locale.
+        target: What is reported.
+        reasons: Reason ids from the backend.
+
+    Returns:
+        list[tuple[str, str]]: Value names and titles.
+    """
+    return [(reason, loc.report_reason(target, reason)) for reason in reasons]
+
+
+def report_form(loc: Loc, limit: int, reasons: list[tuple[str, str]] | None) -> ServerForm:
+    """Build a report form: a reason with an optional explanation, or a required explanation alone.
+
+    Args:
+        loc: Player locale.
+        limit: Longest explanation.
+        reasons: Reason names and titles to pick from, None to ask for an explanation alone.
+
+    Returns:
+        ServerForm: The form.
+    """
+    options: list[ServerOption] = []
+    if reasons is not None:
+        options.append(
+            select_option(
+                "reason",
+                "#REASON",
+                NO_REASON,
+                [(NO_REASON, loc.report_reason_placeholder), *reasons],
+                required=True,
+            )
+        )
+    options.append(
+        text_area_option(
+            "explanation",
+            loc.report_explanation,
+            loc.report_explanation_placeholder,
+            limit,
+            reasons is None,
+            description=(
+                loc.report_replay_explanation_desc
+                if reasons is None
+                else loc.report_explanation_desc
+            ),
+        )
+    )
+    return ServerForm(
+        type="report",
+        title="#REPORT",
+        icon="warning",
+        description=loc.report_desc,
+        requireConfirmation=True,
+        options=options,
+    )

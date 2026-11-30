@@ -1,3 +1,4 @@
+import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response
@@ -5,17 +6,19 @@ from pydantic import BaseModel, ConfigDict
 
 from app.backend.client import BackendError
 from app.backend.error_text import Site, to_sonolus_error
+from app.context import AppContext
 from app.errors import SonolusError
 from app.items import comment_item
 from app.names import MAX_ROW_ID
 from app.routers.common import (
-    GenericAction,
+    ReportAction,
     backend,
-    can_notify,
     check_page,
     invalid_page,
-    notify,
     parse_form,
+    reason_values,
+    report_form,
+    report_reasons,
     require_chart_id,
     respond,
     text_area_option,
@@ -29,7 +32,7 @@ from app.sonolus_core import (
     ServerSubmitItemCommunityCommentActionRequest,
     ServerSubmitItemCommunityCommentActionResponse,
 )
-from app.state import Context, State
+from app.state import Context, RequestState, State
 
 item_router = APIRouter()
 
@@ -49,6 +52,29 @@ class CommentAction(BaseModel):
     content: str
 
 
+async def comment_report_form(context: AppContext, state: RequestState) -> ServerForm | None:
+    """Build the comment report form for signed-in players.
+
+    Args:
+        context: App context.
+        state: Player configuration.
+
+    Returns:
+        ServerForm | None: The form, None without a session or comment reasons.
+    """
+    if not state.session:
+        return None
+    reasons = await report_reasons(context)
+    if reasons is None or not reasons.comment:
+        return None
+    loc = state.loc
+    return report_form(
+        loc,
+        context.constants.moderation.report_limit,
+        reason_values(loc, "comment", reasons.comment),
+    )
+
+
 @item_router.get("/sonolus/levels/{item_name}/community/info")
 async def community_info(item_name: str, context: Context, state: State) -> Response:
     """Return a level's newest comments and the comment form.
@@ -63,7 +89,10 @@ async def community_info(item_name: str, context: Context, state: State) -> Resp
     """
     loc = state.loc
     chart = require_chart_id(item_name, context.config.sonolus.chart_prefix, Site.DETAIL, loc)
-    page = await backend(context.backend.comments(state.session, chart, 0), Site.DETAIL, loc)
+    page, report = await asyncio.gather(
+        backend(context.backend.comments(state.session, chart, 0), Site.DETAIL, loc),
+        comment_report_form(context, state),
+    )
     actions: list[ServerForm] = []
     if state.session:
         actions.append(
@@ -86,7 +115,9 @@ async def community_info(item_name: str, context: Context, state: State) -> Resp
     return respond(
         ServerItemCommunityInfo(
             actions=actions,
-            topComments=[comment_item(comment, state, page.can_moderate) for comment in page.items],
+            topComments=[
+                comment_item(comment, state, page.can_moderate, report) for comment in page.items
+            ],
         )
     )
 
@@ -112,14 +143,18 @@ async def comments_list(
     loc = state.loc
     check_page(page, context.constants.lists.max_page)
     chart = require_chart_id(item_name, context.config.sonolus.chart_prefix, Site.DETAIL, loc)
-    result = await backend(context.backend.comments(state.session, chart, page), Site.DETAIL, loc)
+    result, report = await asyncio.gather(
+        backend(context.backend.comments(state.session, chart, page), Site.DETAIL, loc),
+        comment_report_form(context, state),
+    )
     if page > result.page_count:
         raise invalid_page(loc, page, result.page_count)
     return respond(
         ServerItemCommunityCommentList(
             pageCount=result.page_count,
             comments=[
-                comment_item(comment, state, result.can_moderate) for comment in result.items
+                comment_item(comment, state, result.can_moderate, report)
+                for comment in result.items
             ],
         )
     )
@@ -168,7 +203,7 @@ async def comment_submit(
     state: State,
     body: ServerSubmitItemCommunityCommentActionRequest,
 ) -> Response:
-    """Delete a comment, notifying its author when staff deletes it.
+    """Delete or report a comment.
 
     Args:
         item_name: Level name.
@@ -178,13 +213,25 @@ async def comment_submit(
         body: Submitted form values.
 
     Returns:
-        Response: Tells the client to refresh the comments.
+        Response: Tells the client to refresh the comments after a delete.
     """
     loc = state.loc
-    form = parse_form(GenericAction, body.values)
+    form = parse_form(ReportAction, body.values)
     session = state.session
     if not session:
         raise SonolusError(401, loc.not_logged_in)
+    if form.type == "report":
+        chart = require_chart_id(item_name, context.config.sonolus.chart_prefix, Site.REPORT, loc)
+        if not 0 < comment_id <= MAX_ROW_ID:
+            raise to_sonolus_error(BackendError(404, "error.comment.not_found"), Site.REPORT, loc)
+        await backend(
+            context.backend.report_comment(
+                session, chart, comment_id, form.reason, form.explanation
+            ),
+            Site.REPORT,
+            loc,
+        )
+        return respond(ServerSubmitItemCommunityCommentActionResponse(key="", hashes=[]))
     if form.type != "delete":
         raise SonolusError(404, loc.not_found)
     chart = require_chart_id(
@@ -194,20 +241,11 @@ async def comment_submit(
         raise to_sonolus_error(
             BackendError(404, "error.comment.not_found"), Site.COMMENT_DELETE, loc
         )
-    deleted = await backend(
+    await backend(
         context.backend.delete_comment(session, chart, comment_id),
         Site.COMMENT_DELETE,
         loc,
     )
-    author = deleted.author
-    if not deleted.is_own and author is not None and await can_notify(context, session):
-        await notify(
-            context,
-            session,
-            author.id,
-            "Comment Deleted",
-            f"#COMMENT_DELETED\n{deleted.content or ''}",
-        )
     return respond(
         ServerSubmitItemCommunityCommentActionResponse(key="", hashes=[], shouldUpdateComments=True)
     )

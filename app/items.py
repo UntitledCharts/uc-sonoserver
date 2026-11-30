@@ -1,8 +1,9 @@
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Literal, TypeVar
+from typing import Any, Literal, TypeVar
 
 import aiohttp
 
@@ -18,6 +19,8 @@ from app.backend.models import (
 )
 from app.context import AppContext
 from app.errors import SonolusError
+from app.localization import Loc
+from app.rated import SPOTLIGHT_TIER, STAFF_PICK_TIER
 from app.resources import CompiledSkin
 from app.sonolus_core import (
     BackgroundItem,
@@ -38,7 +41,7 @@ from app.sonolus_core import (
     UserItem,
 )
 from app.state import ENGINE_DEFAULT, RequestState
-from app.timefmt import epoch_ms, time_ago
+from app.timefmt import epoch_ms, time_ago, time_until
 
 ItemT = TypeVar("ItemT", bound=SonolusModel)
 LevelContext = Literal["list", "level"]
@@ -58,6 +61,7 @@ logger = logging.getLogger("uc.sonoserver")
 
 GRADES = {"allPerfect": "AP", "fullCombo": "FC", "pass": "P", "fail": "X"}
 NOTIFICATION_AUTHOR = "UntitledCharts"
+SEVERITY_ICONS = {"critical": "warning", "important": "warning"}
 DELETED_COMMENT = "[DELETED]"
 DELETED_COMMENT_MOD_VIEW = "[DELETED]\nMod View:\n----------\n"
 
@@ -367,10 +371,15 @@ class LevelKit:
                 "UNLISTED": Tag(title=loc.search.VISIBILITY_UNLISTED, icon="unlock"),
             }
             tags = [visibility[chart.status]] + metadata + self._official_tags(chart, "tag")
-        if chart.chart_tier >= 1:
+        if chart.chart_tier >= STAFF_PICK_TIER:
+            spotlight = chart.chart_tier >= SPOTLIGHT_TIER
+            title = loc.spotlight if spotlight else loc.staff_pick
             tags.insert(
                 0,
-                Tag(title=loc.staff_pick if context == "level" else None, icon="trophy"),
+                Tag(
+                    title=title if context == "level" else None,
+                    icon="award" if spotlight else "trophy",
+                ),
             )
         return tags
 
@@ -460,8 +469,8 @@ async def level_kit(context: AppContext, state: RequestState) -> LevelKit:
     """
     resources = context.resources
     official_tags = await known_tags(context)
-    backgrounds = await resources.backgrounds(state.localization)
-    engines = await resources.engines(state.localization)
+    backgrounds = await resources.backgrounds(state.localization, state.fallback_localization)
+    engines = await resources.engines(state.localization, state.fallback_localization)
     particle: ParticleItem | None = None
     if state.particle != ENGINE_DEFAULT:
         particle = next(
@@ -481,7 +490,7 @@ async def level_kit(context: AppContext, state: RequestState) -> LevelKit:
 
 
 def comment_item(
-    comment: Comment, state: RequestState, can_moderate: bool
+    comment: Comment, state: RequestState, can_moderate: bool, report: ServerForm | None
 ) -> ServerItemCommunityComment:
     """Turn a backend comment into a community comment.
 
@@ -489,6 +498,7 @@ def comment_item(
         comment: The comment.
         state: Player configuration.
         can_moderate: Whether the viewer may delete any comment.
+        report: Report form offered on other players' comments, None for none.
 
     Returns:
         ServerItemCommunityComment: The comment.
@@ -503,20 +513,39 @@ def comment_item(
         )
     else:
         content = comment.content or ""
+    actions: list[ServerForm] = []
+    if not comment.deleted:
+        if comment.is_own or can_moderate:
+            actions.append(delete_form())
+        if report is not None and not comment.is_own:
+            actions.append(report)
     return ServerItemCommunityComment(
         name=str(comment.id),
         author=state.owo(username, symbols=False),
         authorUser=user_item(author) if author else None,
         time=epoch_ms(comment.created_at),
         content=state.owo(content),
-        actions=(
-            [delete_form()] if (comment.is_own or can_moderate) and not comment.deleted else []
-        ),
+        actions=actions,
     )
 
 
+def notification_title(notification: Notification, loc: Loc) -> str:
+    """Name a notification: its template's localized title, or the custom title staff wrote.
+
+    Args:
+        notification: The notification.
+        loc: Player locale.
+
+    Returns:
+        str: The title.
+    """
+    if notification.template is None:
+        return notification.title or ""
+    return loc.notification.templates.title(notification.template)
+
+
 def notification_post(notification: Notification, state: RequestState, source: str) -> PostItem:
-    """Turn a notification into a post item.
+    """Turn a notification into a post item tagged with its read state and severity.
 
     Args:
         notification: The notification.
@@ -527,11 +556,12 @@ def notification_post(notification: Notification, state: RequestState, source: s
         PostItem: The post.
     """
     loc = state.loc
+    severity = notification.severity
     return PostItem(
         name=f"notification-{notification.id}",
         source=source,
         version=1,
-        title=notification.title,
+        title=notification_title(notification, loc),
         time=epoch_ms(notification.created_at),
         author=NOTIFICATION_AUTHOR,
         tags=[
@@ -539,7 +569,11 @@ def notification_post(notification: Notification, state: RequestState, source: s
                 Tag(title=loc.notification.READ_STATUS, icon="envelopeOpen")
                 if notification.is_read
                 else Tag(title=loc.notification.UNREAD_STATUS, icon="envelope")
-            )
+            ),
+            Tag(
+                title=loc.notification.severity(severity),
+                icon=SEVERITY_ICONS.get(severity, "information"),
+            ),
         ],
     )
 
@@ -556,41 +590,128 @@ def notice_block(notice: str) -> str:
     return f"{NOTICE_RULE}\n{notice}\n{NOTICE_RULE}"
 
 
+def param_text(params: Mapping[str, Any], key: str) -> str:
+    """Read a notification param as text.
+
+    Args:
+        params: Template params.
+        key: Param name.
+
+    Returns:
+        str: The value, empty when it's missing.
+    """
+    value = params.get(key)
+    return "" if value is None else str(value)
+
+
+def param_time(params: Mapping[str, Any], key: str) -> datetime | None:
+    """Read a notification param as an aware time.
+
+    Args:
+        params: Template params.
+        key: Param name.
+
+    Returns:
+        datetime | None: The time, None when it's missing or not an ISO time.
+    """
+    try:
+        moment = datetime.fromisoformat(param_text(params, key))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def visibility_name(loc: Loc, status: str) -> str:
+    """Name a chart visibility for the player.
+
+    Args:
+        loc: Player locale.
+        status: PUBLIC, UNLISTED or PRIVATE.
+
+    Returns:
+        str: The localized name, the status itself when it isn't known.
+    """
+    names = {
+        "PUBLIC": loc.search.VISIBILITY_PUBLIC,
+        "UNLISTED": loc.search.VISIBILITY_UNLISTED,
+        "PRIVATE": loc.search.VISIBILITY_PRIVATE,
+    }
+    return names.get(status, status)
+
+
+def template_body(template: str, params: Mapping[str, Any], loc: Loc) -> str:
+    """Render the body of a template notification from its params.
+
+    Args:
+        template: Template key.
+        params: Values the template fills in.
+        loc: Player locale.
+
+    Returns:
+        str: The body, a generic one for templates this server doesn't know.
+    """
+    templates = loc.notification.templates
+    chart = param_text(params, "chart")
+    match template:
+        case "account_banned":
+            parts = [templates.account_banned]
+            if params.get("deletion") is True:
+                parts.append(templates.account_banned_deletion)
+        case "chart_deleted":
+            parts = [templates.chart_deleted(chart)]
+        case "chart_visibility":
+            status = visibility_name(loc, param_text(params, "status"))
+            parts = [templates.chart_visibility(chart, status)]
+            notice = param_text(params, "notice").strip()
+            if notice:
+                parts += [loc.make_public_confirm_notice, notice_block(notice)]
+        case "comment_deleted":
+            parts = [templates.comment_deleted]
+            if chart:
+                parts.append(templates.comment_deleted_chart(chart))
+            parts.append(templates.comment_deleted_comment(param_text(params, "comment")))
+        case "replay_deleted":
+            parts = [templates.replay_deleted(chart)]
+        case "chart_metadata":
+            fields = params.get("fields")
+            names = (
+                [templates.chart_metadata_field(str(field)) for field in fields]
+                if isinstance(fields, list)
+                else []
+            )
+            parts = [templates.chart_metadata(chart, "\n".join(f"- {name}" for name in names))]
+        case "staff_pick":
+            parts = [templates.staff_pick(chart)]
+        case "collaboration_invite":
+            parts = [templates.collaboration_invite(chart, param_text(params, "inviter"))]
+            # only while it's ahead, an expired invite just says who invited
+            expires = param_time(params, "expires_at")
+            if expires is not None and expires > datetime.now(timezone.utc):
+                parts.append(templates.collaboration_invite_expires(time_until(expires)))
+        case "report_sent" | "report_dismissed" | "report_resolved":
+            parts = [
+                templates.report(
+                    template, param_text(params, "target"), chart, param_text(params, "resource")
+                )
+            ]
+        case _:
+            parts = [templates.unknown]
+    return "\n\n".join(parts)
+
+
 def notification_description(notification: Notification, state: RequestState) -> str | None:
-    """Render a notification body, filling the templates of staff notifications.
+    """Render a notification body: its template filled from its params, or the custom text.
 
     Args:
         notification: The notification with its content.
         state: Player configuration.
 
     Returns:
-        str | None: The body, None without content.
+        str | None: The body, None for a custom notification without content.
     """
-    content = notification.content
-    if content is None:
-        return None
-    templates = state.loc.notification.templates
-    lines = content.splitlines()
-    if not lines or not lines[0].startswith("#"):
-        return content
-    kind, rest = lines[0], lines[1:]
-    match kind:
-        case "#CHART_DELETED":
-            return templates.CHART_DELETED(chart_name="\n".join(rest))
-        case "#CHART_VISIBILITY_CHANGED":
-            status = rest[0] if rest else ""
-            text = templates.CHART_VISIBILITY_CHANGED(
-                visibility_status=status, chart_name=rest[1] if len(rest) > 1 else ""
-            )
-            notice = "\n".join(rest[2:]).strip()
-            if notice:
-                text += f"\n\n{state.loc.make_public_confirm_notice}\n\n{notice_block(notice)}"
-            return text
-        case "#COMMENT_DELETED":
-            return templates.COMMENT_DELETED(comment_content="\n".join(rest))
-        case "#LEADERBOARD_SCORE_DELETED":
-            return templates.LEADERBOARD_SCORE_DELETED(chart_name="\n".join(rest))
-    return content
+    if notification.template is None:
+        return notification.content
+    return template_body(notification.template, notification.params, state.loc)
 
 
 def speed_multiplier(speed: float | None) -> float:

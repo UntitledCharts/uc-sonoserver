@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Generic, TypeVar
+from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict
 
@@ -153,6 +153,20 @@ class OfficialTag(BackendModel):
     sonolus_server_translation: str | None = None
 
 
+class ReportReasons(BackendModel):
+    """Preset reasons charts, comments and resources can be reported for; replays take an explanation.
+
+    Attributes:
+        chart: Reason ids for reporting a chart.
+        comment: Reason ids for reporting a comment.
+        resource: Reason ids for reporting a community skin, particle or effect.
+    """
+
+    chart: list[str]
+    comment: list[str]
+    resource: list[str] = []
+
+
 class Chart(BackendModel):
     """A chart.
 
@@ -167,7 +181,7 @@ class Chart(BackendModel):
         notice: Moderator notice to review before going public, sent to the owner, managers and staff.
         rating: Difficulty rating.
         status: Visibility.
-        chart_tier: Staff tier: 0 not picked, 1 staff pick.
+        chart_tier: Staff tier: 0 not picked, 1 staff pick, 2 Spotlight Chart.
         owner: Owning account.
         charter: Free-text charter name.
         like_count: Likes.
@@ -243,6 +257,38 @@ class ChartDetails(Chart):
     """
 
     viewer: ChartViewer
+
+
+class Resource(BackendModel):
+    """An engine, skin, particle or effect from the backend.
+
+    Attributes:
+        kind: engine, skin, particle or effect.
+        name: Sonolus item name, unique within the kind.
+        official: Whether it's one of ours, which our defaults and filters use.
+        version: Sonolus item version.
+        title: Title.
+        subtitle: Subtitle.
+        description: Description.
+        author: Credit, or the owner as ``username#handle``.
+        thumbnail: Thumbnail image.
+        files: The other files keyed by Sonolus item field.
+        settings: Kind-specific settings, only official ones have any set.
+        is_own: Whether the player owns it, only filled in on the details of one resource.
+    """
+
+    kind: str
+    name: str
+    official: bool
+    version: int
+    title: str
+    subtitle: str
+    description: str
+    author: str
+    thumbnail: FileRef
+    files: dict[str, FileRef]
+    settings: dict[str, Any] = {}
+    is_own: bool = False
 
 
 class Page(BackendModel, Generic[ItemT]):
@@ -378,18 +424,24 @@ class GlobalRecord(BackendModel):
 
 
 class Notification(BackendModel):
-    """A notification.
+    """A notification: a template this server renders from its params, or custom text from staff.
 
     Attributes:
         id: Notification id.
-        title: Title.
-        content: Body text, absent in listings.
+        template: Template key, None for a custom notification.
+        params: Values the template fills in.
+        severity: critical, important, moderate or informational.
+        title: Custom title, None for a template notification.
+        content: Custom body text, absent in listings and for template notifications.
         is_read: Whether it was read.
         created_at: Sending time.
     """
 
     id: int
-    title: str
+    template: str | None = None
+    params: dict[str, Any] = {}
+    severity: str
+    title: str | None = None
     content: str | None = None
     is_read: bool
     created_at: datetime
@@ -401,10 +453,12 @@ class NotificationPage(Page[Notification]):
     Attributes:
         total: Notifications in total, counted in the same snapshot as the items.
         unread_count: Unread notifications in total.
+        unread_critical: Unread critical notifications.
     """
 
     total: int
     unread_count: int
+    unread_critical: int = 0
 
 
 class Me(BackendModel):
@@ -413,10 +467,12 @@ class Me(BackendModel):
     Attributes:
         account: Public profile.
         unread_notifications: Unread notifications.
+        unread_critical_notifications: Unread critical notifications, which block the server.
     """
 
     account: PublicAccount
     unread_notifications: int
+    unread_critical_notifications: int = 0
 
 
 class Profile(BackendModel):

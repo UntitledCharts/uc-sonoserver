@@ -65,6 +65,7 @@ class Site(StrEnum):
         ACCOUNT_MODERATION: Banning or unbanning an account.
         REPLAY_UPLOAD: Uploading a replay.
         RECORD_DELETE: Deleting a leaderboard record.
+        REPORT: Reporting a level, comment or replay.
     """
 
     DETAIL = "detail"
@@ -81,6 +82,7 @@ class Site(StrEnum):
     ACCOUNT_MODERATION = "account_moderation"
     REPLAY_UPLOAD = "replay_upload"
     RECORD_DELETE = "record_delete"
+    REPORT = "report"
 
 
 @dataclass(frozen=True)
@@ -115,6 +117,7 @@ RULES: dict[Site, SiteRule] = {
     Site.ACCOUNT_MODERATION: SiteRule(text=lambda loc: loc.not_admin),
     Site.REPLAY_UPLOAD: SiteRule(text=lambda loc: loc.unknown_error),
     Site.RECORD_DELETE: SiteRule(text=lambda loc: loc.unknown_error),
+    Site.REPORT: SiteRule(),
 }
 
 
@@ -128,6 +131,11 @@ CODE_TEXTS: dict[str, tuple[int, Callable[[Loc, Mapping[str, Any]], str]]] = {
             float(params.get("seconds", 0)), float(params.get("min_seconds", 0))
         ),
     ),
+    "error.report.too_many": (
+        409,
+        lambda loc, params: loc.report_too_many(int(params.get("limit", 0))),
+    ),
+    "error.report.explanation_required": (400, lambda loc, _: loc.report_explanation_required),
 }
 
 
