@@ -1,6 +1,8 @@
 import asyncio
 import gzip
+import hashlib
 import json
+import logging
 import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -23,6 +25,8 @@ from app.sonolus_core import (
     SkinItem,
     Srl,
 )
+
+logger = logging.getLogger(__name__)
 
 ValueT = TypeVar("ValueT")
 
@@ -269,6 +273,7 @@ class Resources:
         _locks: Locks preventing duplicate compiles.
         _official_from: The backend list the official cache was built from.
         _servable: Its resources on the item versions this server speaks.
+        _last_good: The last value each official cache key built, served when a rebuild fails.
         _official: Compiled official lists, rebuilt when the backend list refreshes.
         _configurations: Engine configurations with their overrides applied, keyed by file hash
             and overrides.
@@ -302,6 +307,7 @@ class Resources:
         self._official_from: list[Resource] | None = None
         self._servable: list[Resource] = []
         self._official: dict[str, Any] = {}
+        self._last_good: dict[str, Any] = {}
         self._configurations: dict[str, dict[str, Any]] = {}
         self.background_no_scope: Srl | None = None
 
@@ -557,7 +563,16 @@ class Resources:
         async with lock:
             if source is self._official_from and key in self._official:
                 return self._official[key]
-            value = await build(found)
+            try:
+                value = await build(found)
+            except Exception:
+                # a list that can't be built keeps the last one that could until the next refresh
+                if key not in self._last_good:
+                    raise
+                logger.exception("Rebuilding official %s failed, serving the last good one", key)
+                value = self._last_good[key]
+            else:
+                self._last_good[key] = value
             if source is self._official_from:
                 self._official[key] = value
             return value
@@ -630,6 +645,9 @@ class Resources:
         cached = self._configurations.get(key)
         if cached is None:
             packed = await self._backend.download(file.url)
+            # replay rules come from it, so it has to be the file the backend listed
+            if hashlib.sha1(packed).hexdigest() != file.hash:
+                raise ValueError(f"engine configuration {file.url} doesn't match its hash")
             cached = await asyncio.to_thread(lambda: json.loads(gzip.decompress(packed)))
             for option in cached.get("options", []):
                 if option.get("name") in overrides:
