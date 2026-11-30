@@ -83,6 +83,25 @@ class CompiledSkin:
 
 
 @dataclass(frozen=True)
+class LevelBackgroundFiles:
+    """The layout and configuration of level backgrounds, generated ones apart from uploaded ones.
+
+    Attributes:
+        v1_data: Layout of generated v1 backgrounds.
+        v3_data: Layout of generated v3 backgrounds.
+        configuration: Configuration of generated backgrounds.
+        custom_data: Layout of uploaded backgrounds.
+        custom_configuration: Configuration of uploaded backgrounds, in their own scope.
+    """
+
+    v1_data: Srl
+    v3_data: Srl
+    configuration: Srl
+    custom_data: Srl
+    custom_configuration: Srl
+
+
+@dataclass(frozen=True)
 class CompiledEngine:
     """An official engine.
 
@@ -107,19 +126,6 @@ def _read_json(path: Path) -> dict[str, Any]:
         dict[str, Any]: The parsed object.
     """
     with path.open("r", encoding="utf8") as handle:
-        return json.load(handle)
-
-
-def _read_gzip_json(path: Path) -> dict[str, Any]:
-    """Read a gzipped JSON file.
-
-    Args:
-        path: File to read.
-
-    Returns:
-        dict[str, Any]: The parsed object.
-    """
-    with gzip.open(path, "rt", encoding="utf-8") as handle:
         return json.load(handle)
 
 
@@ -273,7 +279,6 @@ class Resources:
         _official: Compiled official lists, rebuilt when the backend list refreshes.
         _configurations: Engine configurations with their overrides applied, keyed by file hash
             and overrides.
-        background_no_scope: Locator of the scope-less default background configuration.
     """
 
     def __init__(
@@ -304,7 +309,6 @@ class Resources:
         self._servable: list[Resource] = []
         self._official: dict[str, Any] = {}
         self._configurations: dict[str, dict[str, Any]] = {}
-        self.background_no_scope: Srl | None = None
 
     def _folders(self, kind: str) -> list[str]:
         """List the item folders of a kind in directory order.
@@ -454,21 +458,34 @@ class Resources:
 
         return await self._cached("static_posts", build)
 
-    async def _no_scope_configuration(self, folder: str) -> Srl | None:
-        """Store the default background configuration without its scope.
-
-        Args:
-            folder: Background folder.
+    async def level_backgrounds(self) -> LevelBackgroundFiles:
+        """Store the layouts and configurations of level backgrounds.
 
         Returns:
-            Srl | None: The locator.
+            LevelBackgroundFiles: The generated backgrounds' files and the uploaded ones'.
         """
-        data = await asyncio.to_thread(
-            _read_gzip_json, self._root / folder / "configuration.json.gz"
-        )
-        data.pop("scope", None)
-        digest = await self._repository.add_bytes(gzip_bytes(json.dumps(data).encode("utf-8")))
-        return await self._repository.get_srl(digest)
+
+        async def build() -> LevelBackgroundFiles:
+            """Store the files.
+
+            Returns:
+                LevelBackgroundFiles: The locators.
+            """
+            folder = "files/backgrounds/PLEASE-SELECT"
+            names = (
+                "data-v1",
+                "data-v3",
+                "configuration.json.gz",
+                "data-custom",
+                "configuration-custom.json.gz",
+            )
+            found = [await self._srl(f"{folder}/{name}") for name in names]
+            stored = [srl for srl in found if srl is not None]
+            if len(stored) != len(names):
+                raise FileNotFoundError(folder)
+            return LevelBackgroundFiles(*stored)
+
+        return await self._cached("level_backgrounds", build)
 
     async def backgrounds(self, locale: str, fallback: str | None = None) -> list[BackgroundItem]:
         """Compile the backgrounds.
@@ -508,13 +525,6 @@ class Resources:
                 data = await self._json(f"{folder}/background.json")
                 if not data.get("enabled", True):
                     continue
-                if name == "PLEASE-SELECT" and not self.background_no_scope:
-                    self.background_no_scope = await self._no_scope_configuration(folder)
-                configuration = (
-                    self.background_no_scope
-                    if name == "PLEASE-SELECT"
-                    else await self._srl(f"{folder}/configuration.json.gz")
-                )
                 items.append(
                     BackgroundItem(
                         name=name,
@@ -527,7 +537,7 @@ class Resources:
                         thumbnail=await self._srl(f"{folder}/thumbnail.png"),
                         data=await self._srl(f"{folder}/data"),
                         image=await self._srl(f"{folder}/image.png"),
-                        configuration=configuration,
+                        configuration=await self._srl(f"{folder}/configuration.json.gz"),
                     )
                 )
             return items

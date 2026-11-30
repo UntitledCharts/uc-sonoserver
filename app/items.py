@@ -21,7 +21,7 @@ from app.context import AppContext
 from app.errors import SonolusError
 from app.localization import Loc
 from app.rated import SPOTLIGHT_TIER, STAFF_PICK_TIER
-from app.resources import CompiledSkin
+from app.resources import CompiledSkin, LevelBackgroundFiles
 from app.sonolus_core import (
     BackgroundItem,
     EngineItem,
@@ -219,8 +219,8 @@ class LevelKit:
         state: Player configuration.
         source: Public server URL.
         prefix: Chart prefix.
-        background: First compiled background, the base of every level background.
-        no_scope: Scope-less background configuration used for uploaded backgrounds.
+        background: The PLEASE-SELECT background, the base of every level background.
+        background_files: Layouts and configurations of generated and uploaded level backgrounds.
         engines: Engine items keyed by name.
         particle: Particle item from the configuration, None for the engine default.
         skins: Compiled skins.
@@ -231,7 +231,7 @@ class LevelKit:
     source: str
     prefix: str
     background: BackgroundItem
-    no_scope: Srl | None
+    background_files: LevelBackgroundFiles
     engines: dict[str, EngineItem]
     particle: ParticleItem | None
     skins: list[CompiledSkin]
@@ -296,10 +296,14 @@ class LevelKit:
         if not file:
             uploaded = False
             file = chart.files.background_v1 if kind == "v1" else chart.files.background_v3
+        files = self.background_files
+        generated = files.v1_data if kind == "v1" else files.v3_data
         update: dict[str, object] = {
             "image": srl(file),
             "thumbnail": srl(chart.files.jacket),
             "name": "configured",
+            "data": files.custom_data if uploaded else generated,
+            "configuration": files.custom_configuration if uploaded else files.configuration,
         }
         if not uploaded and kind == "v3":
             title = loc.background.V3
@@ -307,7 +311,6 @@ class LevelKit:
             title = loc.background.V1
         else:
             title = loc.background.UPLOADED
-            update["configuration"] = self.no_scope
         update["title"] = self.state.owo(title)
         return self.background.model_copy(update=update)
 
@@ -334,7 +337,7 @@ class LevelKit:
             else:
                 others.append(Tag(title=shown))
         difficulty = (
-            [Tag(title=DIFFICULTY_TITLES.get(chart.difficulty, chart.difficulty), icon="starHalf")]
+            [Tag(title=DIFFICULTY_TITLES.get(chart.difficulty, chart.difficulty), icon="level")]
             if chart.difficulty
             else []
         )
@@ -482,8 +485,8 @@ async def level_kit(context: AppContext, state: RequestState) -> LevelKit:
         state=state,
         source=context.config.server.public_url,
         prefix=context.config.sonolus.chart_prefix,
-        background=backgrounds[0],
-        no_scope=resources.background_no_scope,
+        background=next(item for item in backgrounds if item.name == "PLEASE-SELECT"),
+        background_files=await resources.level_backgrounds(),
         engines={engine.item.name: engine.item for engine in engines},
         particle=particle,
         skins=await resources.skins(),
