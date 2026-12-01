@@ -308,7 +308,7 @@
         "resource": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về \"{resource}\" và không phát hiện vấn đề nào. Nếu muốn trao đổi thêm, vui lòng mở ticket trong server Discord của chúng tôi."
       },
       "report_resolved": {
-        "title": "Tố cáo đã được xử lý",
+        "title": "Đã xử lý tố cáo",
         "chart": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về chart \"{chart}\" và đã tiến hành xử lý. Cảm ơn bạn đã đóng góp!",
         "comment": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về một bình luận tại chart \"{chart}\" và đã tiến hành xử lý. Cảm ơn bạn đã đóng góp!",
         "replay": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về một bản phát lại tại chart \"{chart}\" và đã tiến hành xử lý. Cảm ơn bạn đã đóng góp!",
