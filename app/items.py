@@ -21,7 +21,7 @@ from app.context import AppContext
 from app.errors import SonolusError
 from app.localization import Loc
 from app.rated import SPOTLIGHT_TIER, STAFF_PICK_TIER
-from app.resources import LevelBackgroundFiles
+from app.resources import LevelBackgroundFiles, engine_items
 from app.sonolus_core import (
     BackgroundItem,
     EngineItem,
@@ -444,9 +444,7 @@ async def level_kit(context: AppContext, state: RequestState) -> LevelKit:
         prefix=context.config.sonolus.chart_prefix,
         background=next(item for item in backgrounds if item.name == "PLEASE-SELECT"),
         background_files=await resources.level_backgrounds(),
-        engines={
-            name: engine.item for engine in engines for name in [engine.item.name, *engine.aliases]
-        },
+        engines=engine_items(engines),
         default_engine=engines[0].item,
         official_tags={tag.tag: tag for tag in official_tags},
     )

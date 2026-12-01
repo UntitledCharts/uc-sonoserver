@@ -3,7 +3,7 @@ import gzip
 import hashlib
 import json
 import os
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -118,6 +118,26 @@ class CompiledEngine:
     sort_order: float
     is_default: bool
     aliases: list[str]
+
+
+def resource_index(items: Iterable[tuple[str, list[str], ValueT]]) -> dict[str, ValueT]:
+    """Prefer current names and omit aliases claimed by more than one item."""
+    canonical: dict[str, ValueT] = {}
+    aliases: dict[str, ValueT] = {}
+    ambiguous: set[str] = set()
+    for name, previous, item in items:
+        canonical[name] = item
+        for alias in set(previous):
+            if alias in aliases:
+                ambiguous.add(alias)
+            else:
+                aliases[alias] = item
+    return {**{key: value for key, value in aliases.items() if key not in ambiguous}, **canonical}
+
+
+def engine_items(engines: Iterable[CompiledEngine]) -> dict[str, EngineItem]:
+    """Index compiled engines for level playback and replay submission."""
+    return resource_index((engine.item.name, engine.aliases, engine.item) for engine in engines)
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -584,16 +604,11 @@ class Resources:
     async def official_resource(self, kind: str, name: str) -> Resource | None:
         """Look up a current official resource, accepting old Sonolus item names."""
         source = await self._backend.official_resources()
-        return next(
-            (
-                item
-                for item in source
-                if item.kind == kind
-                and servable(item)
-                and (name == item.name or name in item.aliases)
-            ),
-            None,
-        )
+        return resource_index(
+            (item.name, item.aliases, item)
+            for item in source
+            if item.kind == kind and servable(item)
+        ).get(name)
 
     async def _official_cached(
         self, key: str, build: Callable[[list[Resource]], Awaitable[ValueT]]
@@ -781,7 +796,7 @@ class Resources:
                     continue
                 settings = engine.settings
                 skins_by_locale = {
-                    locale.lower(): name
+                    locale.lower().replace("_", "-"): name
                     for locale, name in (settings.get("skin_locales") or {}).items()
                 }
                 skin_name = (
@@ -848,13 +863,20 @@ class Resources:
         """
 
         async def build(found: list[Resource]) -> dict[str, list[EngineOption]]:
-            rules: dict[str, list[EngineOption]] = {}
+            indexed: list[tuple[str, list[str], list[EngineOption] | None]] = []
             for engine in found:
-                if engine.kind == "engine" and engine.settings.get("can_be_ranked"):
+                if engine.kind != "engine":
+                    continue
+                options = None
+                if engine.settings.get("can_be_ranked"):
                     configuration = await self._configuration(engine)
                     options = engine_options(configuration, engine.settings)
-                    for name in [engine.name, *engine.aliases]:
-                        rules[name] = options
-            return rules
+                # Unrankable engines still own their current names and aliases.
+                indexed.append((engine.name, engine.aliases, options))
+            return {
+                name: options
+                for name, options in resource_index(indexed).items()
+                if options is not None
+            }
 
         return await self._official_cached("engine_rules", build)

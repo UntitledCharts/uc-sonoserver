@@ -18,6 +18,7 @@ from app.replay import (
     validate_replay_config,
     verify_upload_key,
 )
+from app.resources import engine_items
 from app.routers.common import backend, require_chart_id, require_session, respond
 from app.sonolus_core import (
     ServerForm,
@@ -76,13 +77,9 @@ async def result_submit(
     me = await backend(context.backend.me(session), Site.DETAIL, loc)
     if me.account.banned:
         raise SonolusError(403, loc.leaderboards.YOU_ARE_BANNED)
-    engines = {
-        name: engine.item
-        for engine in await context.resources.engines(
-            state.localization, state.fallback_localization
-        )
-        for name in [engine.item.name, *engine.aliases]
-    }
+    engines = engine_items(
+        await context.resources.engines(state.localization, state.fallback_localization)
+    )
     client = body.replay.level.engine
     server = engines.get(client.name)
     if (
