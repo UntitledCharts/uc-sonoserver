@@ -1,323 +1,323 @@
 {
-    "use_website_to_upload": "Bạn ơi, Server này chưa hỗ trợ đăng chart trực tiếp trong Sonolus đâu :<\nVui lòng đăng nhập trên website của chúng tôi để tải chart lên nhé!\n\n{url}",
-    "server_description": "https://discord.gg/UntitledCharts\nServer chính thức của UntitledCharts!",
-    "item_not_found": "Không tìm thấy mục {item} \"{name}\".",
-    "item_type_not_found": "Không tìm thấy mục \"{item}\".",
-    "items_not_found": "Không tìm thấy bất kỳ {item} nào.",
-    "items_not_found_search": "Không tìm thấy bất kỳ {item} nào khớp với tìm kiếm của bạn.",
-    "invalid_page_plural": "Trang {page} không tồn tại! Có tổng cộng {max_page} trang.",
-    "invalid_page_singular": "Trang {page} không tồn tại! Có tổng cộng {max_page} trang.",
-    "not_logged_in": "Chào mừng bạn đến với UntitledCharts!\nHãy đăng nhập để mở khóa các tính năng mới!",
-    "not_found": "Không tìm thấy.",
-    "unknown_error": "Lỗi không xác định!",
-    "welcome": "Chào mừng {username} đến với UntitledCharts!",
-    "you": "Bạn",
-    "not_mod": "Bạn không phải là kiểm duyệt viên!",
-    "not_mod_or_owner": "Bạn không phải là kiểm duyệt viên hoặc chủ sở hữu!",
-    "is_mod": "Bạn là kiểm duyệt viên!",
-    "is_admin": "Bạn là quản trị viên!",
-    "not_admin": "Bạn không phải là quản trị viên!",
-    "not_admin_or_owner": "Bạn không phải là quản trị viên hoặc chủ sở hữu!",
-    "mod_powers": [
-        "Xóa các bình luận vi phạm quy tắc",
-        "Đánh giá chart và tuyển chọn Staff Pick!",
-        "Thay đổi chế độ hiển thị của các chart vi phạm quy tắc"
-    ],
-    "admin_powers": [
-        "Xóa các chart vi phạm quy tắc"
-    ],
-    "staff_pick": "Staff Pick",
-    "staff_pick_desc": "Staff Pick là những chart được đội ngũ kiểm duyệt viên của chúng tôi đánh giá là chơi vui và ổn định với người chơi có trình độ phù hợp!",
-    "rated_charts": "Loại chart hiển thị",
-    "rated_charts_desc": "Chọn loại chart sẽ hiển thị trong danh sách [Màn chơi] và kết quả tìm kiếm (đồng thời là thiết lập mặc định cho bộ lọc trong Tìm kiếm nâng cao):\n- Chưa tuyển chọn: Các chart do cộng đồng đăng tải, chưa được gắn nhãn tuyển chọn.\n- Staff Pick: Các chart được đội ngũ kiểm duyệt đánh giá là chơi vui và ổn định.\n- Spotlight: Các chart xuất sắc nhất, đạt chất lượng tương đương chart chính thức.\n\nLƯU Ý:\n- Nếu bạn bỏ chọn cả 3 mục, toàn bộ danh sách trong [Màn chơi] > [Xem thêm] và mọi kết quả tìm kiếm (kể cả tìm theo từ khóa lẫn Tìm kiếm nâng cao) sẽ không hiển thị chart nào.\n- Để tạo sự đa dạng, mục [Màn chơi] luôn hiển thị thêm 1 chart ngẫu nhiên thuộc nhóm ngược lại dựa trên tùy chọn \"Chưa tuyển chọn\": bật \"Chưa tuyển chọn\" sẽ hiện 1 chart tuyển chọn thuộc Staff Pick hoặc Spotlight; tắt \"Chưa tuyển chọn\" sẽ hiện 1 chart Chưa tuyển chọn.",
-    "rated_unrated": "Chưa tuyển chọn",
-    "spotlight": "Spotlight",
-    "random_rated_chart": "Chart tuyển chọn ngẫu nhiên",
-    "random_unrated_chart": "Chart chưa tuyển chọn ngẫu nhiên",
-    "random_unrated_desc": "Chart chưa tuyển chọn ngẫu nhiên, hiển thị do bạn đã tắt mục \"Chưa tuyển chọn\" trong [Cấu hình].",
-    "staff_pick_notice": "Đừng cầu xin đội ngũ thêm chart của bạn vào danh sách — việc này diễn ra tự động. Cùng lắm bạn chỉ có thể nhờ chúng tôi đánh giá chart thôi.",
-    "staff_pick_confirm": "Hãy xác nhận chart này chơi vui, được gắn cấp độ hợp lý (sai số ±1) và chơi ổn.",
-    "staff_pick_add": "Thêm vào Staff Pick",
-    "staff_pick_remove": "Gỡ khỏi Staff Pick",
-    "spotlight_nominate": "Đề cử Spotlight ({count}/{needed})",
-    "spotlight_withdraw": "Rút đề cử Spotlight ({count}/{needed})",
-    "spotlight_removal_nominate": "Đề cử gỡ Spotlight ({count}/{needed})",
-    "spotlight_removal_withdraw": "Rút đề cử gỡ Spotlight ({count}/{needed})",
-    "spotlight_force": "Gắn Spotlight ngay",
-    "spotlight_force_revoke": "Gỡ Spotlight ngay",
-    "undelete": "Khôi phục",
-    "promoted": "Được quảng bá",
-    "make_public": "Đăng công khai",
-    "make_public_confirm_finished": "Tôi xác nhận chart này đã hoàn thiện, không phải bản đang làm dở hay chart thử nghiệm.",
-    "make_public_confirm_joke": "Tôi xác nhận đây không phải là chart bất khả thi hay chart giỡn, trừ khi đó là một chart trình diễn đúng nghĩa.",
-    "make_public_confirm_official": "Tôi xác nhận chart này không phải là chart chính thức từ bất kỳ game âm nhạc nào, trừ khi được nhà phát triển game cho phép.",
-    "make_public_confirm_jacket": "Tôi xác nhận \"Ảnh đĩa nhạc\" tôi tải lên là ảnh bìa chính thức của bài hát.",
-    "make_public_confirm_title": "Tôi xác nhận \"Tiêu đề bài hát\" tôi đang sử dụng là tên chính thức của bài hát.",
-    "make_public_confirm_bpm": "Tôi xác nhận các \"Số nhịp BPM\" trong chart đã được đặt chính xác.",
-    "make_public_confirm_desc": "Chúng tôi sẽ xóa các chart công khai nếu không đáp ứng tiêu chí này.",
-    "make_public_confirm_bpm_desc": "Chúng tôi sẽ xóa các chart công khai nếu không đáp ứng tiêu chí này.\n\nNếu bạn không chắc chắn về BPM, bạn có thể tìm sự trợ giúp trong server Discord của chúng tôi.",
-    "make_public_confirm_required": "Vui lòng xác nhận tất cả các tiêu chí trước khi đăng công khai chart này. Chúng tôi sẽ xóa các chart công khai nếu không đáp ứng tiêu chí này.",
-    "make_public_preview_required": "Vui lòng tải lên bản \"Xem trước\" cho chart này trên website của chúng tôi trước khi đăng công khai.",
-    "make_public_force": "Đăng công khai không cần bản Xem trước (chỉ dành cho đội ngũ)",
-    "make_public_chart_too_short": "Chart này chỉ có thời lượng {seconds}. Cần có tối thiểu {min_seconds} giây để được đăng công khai.",
-    "make_public_confirm_tags": "Đảm bảo tiêu đề bài hát không chứa Tag hay độ khó — hãy sử dụng tính năng Tag và Tag tùy chỉnh.",
-    "make_public_confirm_notice": "Có lời nhắc từ kiểm duyệt viên. Vui lòng đảm bảo bạn đã xem và chỉnh sửa lại theo yêu cầu.",
-    "notice_option": "Lời nhắc cho tác giả chart",
-    "notice_not_public": "Không viết lời nhắc khi chuyển chart sang chế độ Công khai.",
-    "notice_option_desc": "Tùy chọn. Tác giả chart bắt buộc phải xem lời nhắc này trước khi có thể đăng công khai chart trở lại.",
-    "notice_option_placeholder": "Nhập lời nhắc...",
-    "make_public_difficulty_required": "Vui lòng chọn độ khó cho chart này trên website trước khi đăng công khai.",
-    "custom_tags": "Tag tùy chỉnh",
-    "tags": {
-        "multi_finger": {
-            "name": "Khuyến nghị nhiều ngón"
-        },
-        "fingers_3": {
-            "name": "Cần 3 ngón"
-        },
-        "fingers_4": {
-            "name": "Cần 4 ngón"
-        },
-        "fingers_5": {
-            "name": "Cần 5 ngón"
-        },
-        "fingers_6_plus": {
-            "name": "Cần 6+ ngón"
-        },
-        "showcase": {
-            "name": "Chart trình diễn"
-        },
-        "stamina": {
-            "name": "Chart thể lực"
-        },
-        "long": {
-            "name": "Chart dài"
-        },
-        "short": {
-            "name": "Chart ngắn"
-        },
-        "dynamic_stages": {
-            "name": "Dynamic Stages"
-        }
+  "use_website_to_upload": "Bạn ơi, Server này chưa hỗ trợ đăng chart trực tiếp trong Sonolus đâu :<\nVui lòng đăng nhập trên website của chúng tôi để tải chart lên nhé!\n\n{url}",
+  "server_description": "https://discord.gg/UntitledCharts\nServer chính thức của UntitledCharts!",
+  "item_not_found": "Không tìm thấy mục {item} \"{name}\".",
+  "item_type_not_found": "Không tìm thấy mục \"{item}\".",
+  "items_not_found": "Không tìm thấy bất kỳ {item} nào.",
+  "items_not_found_search": "Không tìm thấy bất kỳ {item} nào khớp với tìm kiếm của bạn.",
+  "invalid_page_plural": "Trang {page} không tồn tại! Có tổng cộng {max_page} trang.",
+  "invalid_page_singular": "Trang {page} không tồn tại! Có tổng cộng {max_page} trang.",
+  "not_logged_in": "Chào mừng bạn đến với UntitledCharts!\nHãy đăng nhập để mở khóa các tính năng mới!",
+  "not_found": "Không tìm thấy.",
+  "unknown_error": "Lỗi không xác định!",
+  "welcome": "Chào mừng {username} đến với UntitledCharts!",
+  "you": "Bạn",
+  "not_mod": "Bạn không phải là kiểm duyệt viên!",
+  "not_mod_or_owner": "Bạn không phải là kiểm duyệt viên hoặc chủ sở hữu!",
+  "is_mod": "Bạn là kiểm duyệt viên!",
+  "is_admin": "Bạn là quản trị viên!",
+  "not_admin": "Bạn không phải là quản trị viên!",
+  "not_admin_or_owner": "Bạn không phải là quản trị viên hoặc chủ sở hữu!",
+  "mod_powers": [
+    "Xóa các bình luận vi phạm quy tắc",
+    "Đánh giá chart và tuyển chọn Staff Pick!",
+    "Thay đổi chế độ hiển thị của các chart vi phạm quy tắc"
+  ],
+  "admin_powers": [
+    "Xóa các chart vi phạm quy tắc"
+  ],
+  "staff_pick": "Staff Pick",
+  "staff_pick_desc": "Staff Pick là những chart được đội ngũ kiểm duyệt viên của chúng tôi đánh giá là chơi vui và ổn định với người chơi có trình độ phù hợp!",
+  "rated_charts": "Loại chart hiển thị",
+  "rated_charts_desc": "Chọn loại chart sẽ hiển thị trong danh sách [Màn chơi] và kết quả tìm kiếm (đồng thời là thiết lập mặc định cho bộ lọc trong Tìm kiếm nâng cao):\n- Chưa tuyển chọn: Các chart do cộng đồng đăng tải, chưa được gắn nhãn tuyển chọn.\n- Staff Pick: Các chart được đội ngũ kiểm duyệt đánh giá là chơi vui và ổn định.\n- Spotlight: Các chart xuất sắc nhất, đạt chất lượng tương đương chart chính thức.\n\nLƯU Ý:\n- Nếu bạn bỏ chọn cả 3 mục, toàn bộ danh sách trong [Màn chơi] > [Xem thêm] và mọi kết quả tìm kiếm (kể cả tìm theo từ khóa lẫn Tìm kiếm nâng cao) sẽ không hiển thị chart nào.\n- Để tạo sự đa dạng, mục [Màn chơi] luôn hiển thị thêm 1 chart ngẫu nhiên thuộc nhóm ngược lại dựa trên tùy chọn \"Chưa tuyển chọn\": bật \"Chưa tuyển chọn\" sẽ hiện 1 chart tuyển chọn thuộc Staff Pick hoặc Spotlight; tắt \"Chưa tuyển chọn\" sẽ hiện 1 chart Chưa tuyển chọn.",
+  "rated_unrated": "Chưa tuyển chọn",
+  "spotlight": "Spotlight",
+  "random_rated_chart": "Chart tuyển chọn ngẫu nhiên",
+  "random_unrated_chart": "Chart chưa tuyển chọn ngẫu nhiên",
+  "random_unrated_desc": "Chart chưa tuyển chọn ngẫu nhiên, hiển thị do bạn đã tắt mục \"Chưa tuyển chọn\" trong [Cấu hình].",
+  "staff_pick_notice": "Đừng cầu xin đội ngũ thêm chart của bạn vào danh sách — việc này diễn ra tự động. Cùng lắm bạn chỉ có thể nhờ chúng tôi đánh giá chart thôi.",
+  "staff_pick_confirm": "Hãy xác nhận chart này chơi vui, được gắn cấp độ hợp lý (sai số ±1) và chơi ổn.",
+  "staff_pick_add": "Thêm vào Staff Pick",
+  "staff_pick_remove": "Gỡ khỏi Staff Pick",
+  "spotlight_nominate": "Đề cử Spotlight ({count}/{needed})",
+  "spotlight_withdraw": "Rút đề cử Spotlight ({count}/{needed})",
+  "spotlight_removal_nominate": "Đề cử gỡ Spotlight ({count}/{needed})",
+  "spotlight_removal_withdraw": "Rút đề cử gỡ Spotlight ({count}/{needed})",
+  "spotlight_force": "Gắn Spotlight ngay",
+  "spotlight_force_revoke": "Gỡ Spotlight ngay",
+  "undelete": "Khôi phục",
+  "promoted": "Được quảng bá",
+  "make_public": "Đăng công khai",
+  "make_public_confirm_finished": "Tôi xác nhận chart này đã hoàn thiện, không phải bản đang làm dở hay chart thử nghiệm.",
+  "make_public_confirm_joke": "Tôi xác nhận đây không phải là chart bất khả thi hay chart giỡn, trừ khi đó là một chart trình diễn đúng nghĩa.",
+  "make_public_confirm_official": "Tôi xác nhận chart này không phải là chart chính thức từ bất kỳ game âm nhạc nào, trừ khi được nhà phát triển game cho phép.",
+  "make_public_confirm_jacket": "Tôi xác nhận \"Ảnh đĩa nhạc\" tôi tải lên là ảnh bìa chính thức của bài hát.",
+  "make_public_confirm_title": "Tôi xác nhận \"Tiêu đề bài hát\" tôi đang sử dụng là tên chính thức của bài hát.",
+  "make_public_confirm_bpm": "Tôi xác nhận các \"Số nhịp BPM\" trong chart đã được đặt chính xác.",
+  "make_public_confirm_desc": "Chúng tôi sẽ xóa các chart công khai nếu không đáp ứng tiêu chí này.",
+  "make_public_confirm_bpm_desc": "Chúng tôi sẽ xóa các chart công khai nếu không đáp ứng tiêu chí này.\n\nNếu bạn không chắc chắn về BPM, bạn có thể tìm sự trợ giúp trong server Discord của chúng tôi.",
+  "make_public_confirm_required": "Vui lòng xác nhận tất cả các tiêu chí trước khi đăng công khai chart này. Chúng tôi sẽ xóa các chart công khai nếu không đáp ứng tiêu chí này.",
+  "make_public_preview_required": "Vui lòng tải lên bản \"Xem trước\" cho chart này trên website của chúng tôi trước khi đăng công khai.",
+  "make_public_force": "Đăng công khai không cần bản Xem trước (chỉ dành cho đội ngũ)",
+  "make_public_chart_too_short": "Chart này chỉ có thời lượng {seconds}. Cần có tối thiểu {min_seconds} giây để được đăng công khai.",
+  "make_public_confirm_tags": "Đảm bảo tiêu đề bài hát không chứa Tag hay độ khó — hãy sử dụng tính năng Tag và Tag tùy chỉnh.",
+  "make_public_confirm_notice": "Có lời nhắc từ kiểm duyệt viên. Vui lòng đảm bảo bạn đã xem và chỉnh sửa lại theo yêu cầu.",
+  "notice_option": "Lời nhắc cho tác giả chart",
+  "notice_not_public": "Không viết lời nhắc khi chuyển chart sang chế độ Công khai.",
+  "notice_option_desc": "Tùy chọn. Tác giả chart bắt buộc phải xem lời nhắc này trước khi có thể đăng công khai chart trở lại.",
+  "notice_option_placeholder": "Nhập lời nhắc...",
+  "make_public_difficulty_required": "Vui lòng chọn độ khó cho chart này trên website trước khi đăng công khai.",
+  "custom_tags": "Tag tùy chỉnh",
+  "tags": {
+    "multi_finger": {
+      "name": "Khuyến nghị nhiều ngón"
     },
-    "ban": "Cấm người dùng",
-    "unban": "Gỡ lệnh cấm",
-    "ban_confirm": "Vui lòng xác nhận người dùng này đang vi phạm quy tắc. Họ sẽ mất quyền truy cập vào Server.",
-    "ban_delete": "Xóa chart của họ",
-    "ban_delete_desc": "Xóa tất cả các chart họ đã tải lên cùng toàn bộ file đi kèm. Thao tác này không thể hoàn tác.",
-    "report_desc": "Vui lòng đảm bảo nội dung tố cáo là chính xác. Gửi tố cáo sai sự thật có thể khiến bạn bị cấm tài khoản.",
-    "report_reason_placeholder": "Chọn lý do",
-    "report_explanation": "Giải thích",
-    "report_explanation_placeholder": "Mô tả vấn đề...",
-    "report_explanation_desc": "Giải thích hoặc ghi chú bổ sung (không bắt buộc).",
-    "report_replay_explanation_desc": "Vui lòng giải thích bản phát lại này có vấn đề gì.",
-    "report_explanation_required": "Vui lòng giải thích bản phát lại này có vấn đề gì.",
-    "report_too_many": "Bạn đã có {limit} đơn tố cáo đang chờ xử lý. Vui lòng đợi đội ngũ kiểm duyệt xem xét. Nếu có vấn đề khẩn cấp, hãy mở ticket trong server Discord của chúng tôi.",
-    "report_reasons": {
-        "chart": {
-            "inappropriate": "Nội dung không phù hợp",
-            "stolen": "Chart ăn cắp (vui lòng dẫn nguồn gốc trong phần giải thích)",
-            "official": "Chứa hoặc là chart chính thức",
-            "incomplete": "Chart chưa hoàn thiện / bản nháp / thử nghiệm",
-            "broken": "Bị lỗi hoặc không thể chơi được",
-            "wrong_info": "Sai thông tin bài hát",
-            "missing_tag": "Thiếu Tag (vui lòng ghi rõ trong phần giải thích)"
-        },
-        "comment": {
-            "harassment": "Quấy rối",
-            "hate": "Ngôn từ thù ghét / Xúc phạm",
-            "spam": "Spam / Quảng cáo",
-            "inappropriate": "Nội dung không phù hợp"
-        },
-        "resource": {
-            "inappropriate": "Nội dung không phù hợp",
-            "stolen": "Ăn cắp tài nguyên (vui lòng dẫn nguồn gốc trong phần giải thích)",
-            "broken": "Bị lỗi"
-        }
+    "fingers_3": {
+      "name": "Cần 3 ngón"
     },
-    "sponsored": "Được tài trợ",
-    "sponsored_hide": "Ủng hộ chúng tôi qua Patreon để ẩn mục tài trợ!",
-    "on": "Bật",
-    "off": "Tắt",
-    "other": "Khác",
-    "resources_community": "Cộng đồng",
-    "find_in_playlists": "Bạn có thể tìm các chart đã tải lên của mình trong mục [Danh sách phát].",
-    "time_ago": "{time_ago} trước",
-    "time_ago_not_published": "{time_ago} trước (đã tải lên, chưa công khai)",
-    "default_particle": "Hiệu ứng bấm Note",
-    "default_particle_desc": "Chọn hiệu ứng xuất hiện khi bạn bấm Note!",
-    "default_engine": "Engine",
-    "default_engine_desc": "Chọn Engine bạn muốn dùng!",
-    "default_skin": "Skin Note",
-    "default_skin_desc": "Chọn loại Skin mặc định bạn muốn dùng! Mức Mặc định luôn dùng Skin gốc của Engine.\n\nLƯU Ý: Nếu Engine không hỗ trợ Skin này, hệ thống sẽ tự động dùng Skin mặc định của Engine.",
-    "notifications_plural": "Bạn có {num} thông báo nghiêm trọng chưa đọc!\nVui lòng đọc để tiếp tục vào Server.",
-    "notifications_singular": "Bạn có {num} thông báo nghiêm trọng chưa đọc!\nVui lòng đọc để tiếp tục vào Server.",
-    "unread_notifications_plural": "Bạn có {num} thông báo chưa đọc.",
-    "unread_notifications_singular": "Bạn có {num} thông báo chưa đọc.",
-    "uwu": "UwU >.<",
-    "uwu_desc": "Biến đổi giao diện Server theo phong cách UwUify\n\n(LƯU Ý: TÍNH NĂNG NÀY CHỈ HỖ TRỢ NGÔN NGỮ EN/TR)",
-    "slightly": "Một chút :3",
-    "a_lot": "Rất nhiều <3",
-    "extreme": "Cực độ UwU",
-    "max_uwu": "Tối đa",
-    "invalid_constant": "Hằng số chart không hợp lệ! Chỉ cho phép tối đa 4 chữ số thập phân trong khoảng từ -999 đến 999.",
-    "rerate": "Đánh giá lại",
-    "rerate_desc": "Đánh giá lại cấp độ chart, có thể thêm hằng số chart tùy chọn.",
-    "rerate_desc_not_mod": "Đánh giá lại cấp độ chart.",
-    "show_resource_buttons": "Hiển thị nút tài nguyên Server",
-    "like": "Thích ({num})",
-    "unlike": "Bỏ thích ({num})",
-    "announcements": "Tin tức",
-    "search": {
-        "FILTERS": "Bộ lọc (Trang {page}/{pageCount})",
-        "ADVANCED_SEARCH": "Tìm kiếm nâng cao",
-        "MIN_RATING": "Cấp độ tối thiểu",
-        "MAX_RATING": "Cấp độ tối đa",
-        "TITLE_CONTAINS": "Tiêu đề",
-        "DESCRIPTION_CONTAINS": "Mô tả",
-        "ARTISTS_CONTAINS": "Nghệ sĩ",
-        "CHARTER_CONTAINS": "Tên tác giả chart",
-        "ONLY_LEVELS_I_LIKED": "Chỉ những chart tôi đã thích",
-        "ONLY_LEVELS_I_COMMENTED_ON": "Chỉ những chart tôi đã bình luận",
-        "MIN_LIKES": "Lượt thích tối thiểu",
-        "MAX_LIKES": "Lượt thích tối đa",
-        "MIN_COMMENTS": "Số bình luận tối thiểu",
-        "MAX_COMMENTS": "Số bình luận tối đa",
-        "MUST_INCLUDE_TAGS": "Có chứa các Tag sau...",
-        "MUST_NOT_INCLUDE_TAGS": "Không chứa các Tag sau...",
-        "ENTER_TEXT": "Nhập văn bản",
-        "RATED_CHARTS_DESC": "Chọn loại chart muốn hiển thị theo phân hạng của đội ngũ kiểm duyệt. Mặc định áp dụng theo thiết lập trong [Cấu hình].",
-        "SORT_BY": "Sắp xếp theo",
-        "SORT_BY_DESCRIPTION": "Chọn tiêu chí sắp xếp.\nLƯU Ý: Tiêu đề sẽ sắp xếp từ A-Z khi chọn thứ tự giảm dần.",
-        "DATE_CREATED": "Ngày tải lên",
-        "DATE_PUBLISHED": "Ngày công khai",
-        "RATING": "Cấp độ",
-        "LIKES": "Lượt thích",
-        "COMMENTS": "Số bình luận",
-        "DECAYING_LIKES": "Xu hướng",
-        "TITLE_A_Z": "Tiêu đề (A-Z)",
-        "SORT_ORDER": "Thứ tự sắp xếp",
-        "DESCENDING": "Giảm dần",
-        "ASCENDING": "Tăng dần",
-        "VISIBILITY": "Chế độ hiển thị",
-        "VISIBILITY_ALL": "Tất cả",
-        "VISIBILITY_PUBLIC": "Công khai",
-        "VISIBILITY_UNLISTED": "Không công khai",
-        "VISIBILITY_PRIVATE": "Riêng tư"
+    "fingers_4": {
+      "name": "Cần 4 ngón"
     },
-    "leaderboard": {
-        "YOU_ARE_BANNED": "Bạn đã bị cấm!",
-        "ARCADE_SCORE_SPEED": "Điểm số",
-        "ACCURACY_SCORE": "Độ chính xác",
-        "ARCADE_SCORE_NO_SPEED": "Điểm số (không tính thưởng Tốc độ nhạc)",
-        "RANK_MATCH": "Điểm Đấu hạng",
-        "LEAST_COMBO_BREAKS": "Ít lượt mất Combo nhất",
-        "LEAST_MISSES": "Ít Miss nhất",
-        "PERFECT": "Nhiều Perfect nhất",
-        "BAD_ENGINE": "Không hỗ trợ gửi điểm cho Engine {engine_name}"
+    "fingers_5": {
+      "name": "Cần 5 ngón"
     },
-    "background": {
-        "BACKGROUNDSELECT": "Hình nền mặc định",
-        "BACKGROUNDSELECTSUB": "Hãy chọn ảnh nền trong [Cấu hình].",
-        "USEBACKGROUNDDESC": "Chọn ảnh nền muốn dùng! \"Ảnh đĩa nhạc\" là ảnh bìa đi kèm khung nền PJSK, còn \"Ảnh nền tải lên\" là ảnh riêng do tác giả chart tải lên (nếu có).\n\nLƯU Ý: Nếu tác giả không tải lên ảnh nền riêng hoặc ảnh bị lỗi, hệ thống sẽ tự động dùng \"Ảnh đĩa nhạc\".",
-        "USEBACKGROUND": "Ảnh nền màn chơi",
-        "V1": "Ảnh đĩa nhạc (PJSK V1)",
-        "V3": "Ảnh đĩa nhạc (PJSK V3)",
-        "DEF_OR_V1": "Ảnh nền tải lên / PJSK V1",
-        "DEF_OR_V3": "Ảnh nền tải lên / PJSK V3",
-        "UPLOADED": "Ảnh nền do người dùng tải lên"
+    "fingers_6_plus": {
+      "name": "Cần 6+ ngón"
     },
-    "playlist": {
-        "UPLOADED": "Chart của bạn",
-        "UPLOADEDSUB": "Xem tất cả chart bạn đã tải lên."
+    "showcase": {
+      "name": "Chart trình diễn"
     },
-    "notification": {
-        "NOTIFICATION": "Thông báo",
-        "none_past": "Bạn không có thông báo nào.",
-        "none": "Bạn không có thông báo chưa đọc.",
-        "UNREAD": "Thông báo chưa đọc",
-        "UNREAD_STATUS": "Chưa đọc",
-        "READ_STATUS": "Đã đọc",
-        "NOTIFICATION_DESC_UNREAD": "Bạn có thể xem lại toàn bộ thông báo và tin tức cũ bằng cách nhấn [Xem thêm]. Bạn cần đọc các thông báo nghiêm trọng chưa đọc trước khi tiếp tục vào Server.",
-        "NOTIFICATION_DESC": "Bạn có thể xem lại toàn bộ thông báo và tin tức cũ bằng cách nhấn [Xem thêm]. Hiện bạn không có thông báo nào chưa đọc.",
-        "severity": {
-            "critical": "Nghiêm trọng",
-            "important": "Quan trọng",
-            "moderate": "Trung bình",
-            "informational": "Thông tin"
-        },
-        "templates": {
-            "account_banned": {
-                "title": "Tài khoản bị cấm",
-                "body": "Tài khoản của bạn đã bị cấm do vi phạm quy tắc của chúng tôi.",
-                "deletion": "Toàn bộ nội dung của bạn đã bị ẩn và sẽ sớm bị xóa."
-            },
-            "chart_deleted": {
-                "title": "Chart đã bị xóa",
-                "body": "Chart \"{chart}\" của bạn đã bị xóa. Điều này thường do vi phạm quy tắc tải lên. Vui lòng xem lại hướng dẫn tải lên chart để biết thêm chi tiết."
-            },
-            "chart_visibility": {
-                "title": "Chế độ hiển thị chart đã thay đổi",
-                "body": "Chế độ hiển thị của chart \"{chart}\" đã được đổi thành {status}. Điều này thường do vi phạm chính sách tải lên, hãy kiểm tra lại để biết lý do. Sau khi chỉnh sửa cho phù hợp, bạn có thể chuyển chart về lại chế độ Công khai."
-            },
-            "comment_deleted": {
-                "title": "Bình luận đã bị xóa",
-                "body": "Bình luận của bạn đã bị xóa. Điều này thường do vi phạm quy tắc bình luận của chúng tôi.",
-                "chart": "Bình luận này được đăng tại chart \"{chart}\".",
-                "comment": "----------------------\nBÌNH LUẬN:\n\n{comment}"
-            },
-            "replay_deleted": {
-                "title": "Điểm bảng xếp hạng đã bị xóa",
-                "body": "Điểm trên bảng xếp hạng của bạn tại chart \"{chart}\" đã bị xóa. Điều này thường do vi phạm quy tắc của chúng tôi."
-            },
-            "chart_metadata": {
-                "title": "Thông tin chart đã thay đổi",
-                "body": "Đội ngũ kiểm duyệt đã chỉnh sửa các thông tin sau trên chart \"{chart}\" của bạn:\n{fields}\n\nĐiều này có thể do vi phạm chính sách tải lên, nhưng thường chỉ là các điều chỉnh nhỏ.",
-                "fields": {
-                    "title": "Tiêu đề",
-                    "artists": "Nghệ sĩ",
-                    "charter": "Tên tác giả chart",
-                    "rating": "Cấp độ",
-                    "difficulty": "Độ khó",
-                    "tags": "Tag",
-                    "custom_tags": "Tag tùy chỉnh",
-                    "description": "Mô tả"
-                }
-            },
-            "staff_pick": {
-                "title": "Staff Pick",
-                "body": "Chúc mừng! Chart \"{chart}\" của bạn đã được chọn vào danh sách Staff Pick."
-            },
-            "collaboration_invite": {
-                "title": "Lời mời hợp tác",
-                "body": "{inviter} đã mời bạn hợp tác trên chart \"{chart}\". Bạn có thể chấp nhận hoặc từ chối lời mời trên website.",
-                "expires": "Lời mời này sẽ hết hạn sau {1}."
-            },
-            "report_sent": {
-                "title": "Đã gửi tố cáo",
-                "chart": "Cảm ơn bạn! Đơn tố cáo của bạn về chart \"{chart}\" sẽ sớm được xem xét.",
-                "comment": "Cảm ơn bạn! Đơn tố cáo của bạn về một bình luận tại chart \"{chart}\" sẽ sớm được xem xét.",
-                "replay": "Cảm ơn bạn! Đơn tố cáo của bạn về một bản phát lại tại chart \"{chart}\" sẽ sớm được xem xét.",
-                "resource": "Cảm ơn bạn! Đơn tố cáo của bạn về \"{resource}\" sẽ sớm được xem xét."
-            },
-            "report_dismissed": {
-                "title": "Tố cáo không được chấp nhận",
-                "chart": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về chart \"{chart}\" và không phát hiện vấn đề nào. Nếu muốn trao đổi thêm, vui lòng mở ticket trong server Discord của chúng tôi.",
-                "comment": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về một bình luận tại chart \"{chart}\" và không phát hiện vấn đề nào. Nếu muốn trao đổi thêm, vui lòng mở ticket trong server Discord của chúng tôi.",
-                "replay": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về một bản phát lại tại chart \"{chart}\" và không phát hiện vấn đề nào. Nếu muốn trao đổi thêm, vui lòng mở ticket trong server Discord của chúng tôi.",
-                "resource": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về \"{resource}\" và không phát hiện vấn đề nào. Nếu muốn trao đổi thêm, vui lòng mở ticket trong server Discord của chúng tôi."
-            },
-            "report_resolved": {
-                "title": "Tố cáo đã được xử lý",
-                "chart": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về chart \"{chart}\" và đã tiến hành xử lý. Cảm ơn bạn đã đóng góp!",
-                "comment": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về một bình luận tại chart \"{chart}\" và đã tiến hành xử lý. Cảm ơn bạn đã đóng góp!",
-                "replay": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về một bản phát lại tại chart \"{chart}\" và đã tiến hành xử lý. Cảm ơn bạn đã đóng góp!",
-                "resource": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về \"{resource}\" và đã tiến hành xử lý. Cảm ơn bạn đã đóng góp!"
-            },
-            "unknown": {
-                "title": "Thông báo",
-                "body": "Thông báo này chưa thể hiển thị trực tiếp trong Sonolus. Vui lòng kiểm tra trên website."
-            }
-        }
+    "stamina": {
+      "name": "Chart thể lực"
+    },
+    "long": {
+      "name": "Chart dài"
+    },
+    "short": {
+      "name": "Chart ngắn"
+    },
+    "dynamic_stages": {
+      "name": "Dynamic Stages"
     }
+  },
+  "ban": "Cấm người dùng",
+  "unban": "Gỡ lệnh cấm",
+  "ban_confirm": "Vui lòng xác nhận người dùng này đang vi phạm quy tắc. Họ sẽ mất quyền truy cập vào Server.",
+  "ban_delete": "Xóa chart của họ",
+  "ban_delete_desc": "Xóa tất cả các chart họ đã tải lên cùng toàn bộ file đi kèm. Thao tác này không thể hoàn tác.",
+  "report_desc": "Vui lòng đảm bảo nội dung tố cáo là chính xác. Gửi tố cáo sai sự thật có thể khiến bạn bị cấm tài khoản.",
+  "report_reason_placeholder": "Chọn lý do",
+  "report_explanation": "Giải thích",
+  "report_explanation_placeholder": "Mô tả vấn đề...",
+  "report_explanation_desc": "Giải thích hoặc ghi chú bổ sung (không bắt buộc).",
+  "report_replay_explanation_desc": "Vui lòng giải thích bản phát lại này có vấn đề gì.",
+  "report_explanation_required": "Vui lòng giải thích bản phát lại này có vấn đề gì.",
+  "report_too_many": "Bạn đã có {limit} đơn tố cáo đang chờ xử lý. Vui lòng đợi đội ngũ kiểm duyệt xem xét. Nếu có vấn đề khẩn cấp, hãy mở ticket trong server Discord của chúng tôi.",
+  "report_reasons": {
+    "chart": {
+      "inappropriate": "Nội dung không phù hợp",
+      "stolen": "Chart ăn cắp (vui lòng dẫn nguồn gốc trong phần giải thích)",
+      "official": "Chứa hoặc là chart chính thức",
+      "incomplete": "Chart chưa hoàn thiện / bản nháp / thử nghiệm",
+      "broken": "Bị lỗi hoặc không thể chơi được",
+      "wrong_info": "Sai thông tin bài hát",
+      "missing_tag": "Thiếu Tag (vui lòng ghi rõ trong phần giải thích)"
+    },
+    "comment": {
+      "harassment": "Quấy rối",
+      "hate": "Ngôn từ thù ghét / Xúc phạm",
+      "spam": "Spam / Quảng cáo",
+      "inappropriate": "Nội dung không phù hợp"
+    },
+    "resource": {
+      "inappropriate": "Nội dung không phù hợp",
+      "stolen": "Ăn cắp tài nguyên (vui lòng dẫn nguồn gốc trong phần giải thích)",
+      "broken": "Bị lỗi"
+    }
+  },
+  "sponsored": "Được tài trợ",
+  "sponsored_hide": "Ủng hộ chúng tôi qua Patreon để ẩn mục tài trợ!",
+  "on": "Bật",
+  "off": "Tắt",
+  "other": "Khác",
+  "resources_community": "Cộng đồng",
+  "find_in_playlists": "Bạn có thể tìm các chart đã tải lên của mình trong mục [Danh sách phát].",
+  "time_ago": "{time_ago} trước",
+  "time_ago_not_published": "{time_ago} trước (đã tải lên, chưa công khai)",
+  "default_particle": "Hiệu ứng bấm Note",
+  "default_particle_desc": "Chọn hiệu ứng xuất hiện khi bạn bấm Note!",
+  "default_engine": "Engine",
+  "default_engine_desc": "Chọn Engine bạn muốn dùng!",
+  "default_skin": "Skin Note",
+  "default_skin_desc": "Chọn loại Skin mặc định bạn muốn dùng! Mức Mặc định luôn dùng Skin gốc của Engine.\n\nLƯU Ý: Nếu Engine không hỗ trợ Skin này, hệ thống sẽ tự động dùng Skin mặc định của Engine.",
+  "notifications_plural": "Bạn có {num} thông báo nghiêm trọng chưa đọc!\nVui lòng đọc để tiếp tục vào Server.",
+  "notifications_singular": "Bạn có {num} thông báo nghiêm trọng chưa đọc!\nVui lòng đọc để tiếp tục vào Server.",
+  "unread_notifications_plural": "Bạn có {num} thông báo chưa đọc.",
+  "unread_notifications_singular": "Bạn có {num} thông báo chưa đọc.",
+  "uwu": "UwU >.<",
+  "uwu_desc": "Biến đổi giao diện Server theo phong cách UwUify\n\n(LƯU Ý: TÍNH NĂNG NÀY CHỈ HỖ TRỢ NGÔN NGỮ EN/TR)",
+  "slightly": "Một chút :3",
+  "a_lot": "Rất nhiều <3",
+  "extreme": "Cực độ UwU",
+  "max_uwu": "Tối đa",
+  "invalid_constant": "Hằng số chart không hợp lệ! Chỉ cho phép tối đa 4 chữ số thập phân trong khoảng từ -999 đến 999.",
+  "rerate": "Đánh giá lại",
+  "rerate_desc": "Đánh giá lại cấp độ chart, có thể thêm hằng số chart tùy chọn.",
+  "rerate_desc_not_mod": "Đánh giá lại cấp độ chart.",
+  "show_resource_buttons": "Hiển thị nút tài nguyên Server",
+  "like": "Thích ({num})",
+  "unlike": "Bỏ thích ({num})",
+  "announcements": "Tin tức",
+  "search": {
+    "FILTERS": "Bộ lọc (Trang {page}/{pageCount})",
+    "ADVANCED_SEARCH": "Tìm kiếm nâng cao",
+    "MIN_RATING": "Cấp độ tối thiểu",
+    "MAX_RATING": "Cấp độ tối đa",
+    "TITLE_CONTAINS": "Tiêu đề",
+    "DESCRIPTION_CONTAINS": "Mô tả",
+    "ARTISTS_CONTAINS": "Nghệ sĩ",
+    "CHARTER_CONTAINS": "Tên tác giả chart",
+    "ONLY_LEVELS_I_LIKED": "Chỉ những chart tôi đã thích",
+    "ONLY_LEVELS_I_COMMENTED_ON": "Chỉ những chart tôi đã bình luận",
+    "MIN_LIKES": "Lượt thích tối thiểu",
+    "MAX_LIKES": "Lượt thích tối đa",
+    "MIN_COMMENTS": "Số bình luận tối thiểu",
+    "MAX_COMMENTS": "Số bình luận tối đa",
+    "MUST_INCLUDE_TAGS": "Có chứa các Tag sau...",
+    "MUST_NOT_INCLUDE_TAGS": "Không chứa các Tag sau...",
+    "ENTER_TEXT": "Nhập văn bản",
+    "RATED_CHARTS_DESC": "Chọn loại chart muốn hiển thị theo phân hạng của đội ngũ kiểm duyệt. Mặc định áp dụng theo thiết lập trong [Cấu hình].",
+    "SORT_BY": "Sắp xếp theo",
+    "SORT_BY_DESCRIPTION": "Chọn tiêu chí sắp xếp.\nLƯU Ý: Tiêu đề sẽ sắp xếp từ A-Z khi chọn thứ tự giảm dần.",
+    "DATE_CREATED": "Ngày tải lên",
+    "DATE_PUBLISHED": "Ngày công khai",
+    "RATING": "Cấp độ",
+    "LIKES": "Lượt thích",
+    "COMMENTS": "Số bình luận",
+    "DECAYING_LIKES": "Xu hướng",
+    "TITLE_A_Z": "Tiêu đề (A-Z)",
+    "SORT_ORDER": "Thứ tự sắp xếp",
+    "DESCENDING": "Giảm dần",
+    "ASCENDING": "Tăng dần",
+    "VISIBILITY": "Chế độ hiển thị",
+    "VISIBILITY_ALL": "Tất cả",
+    "VISIBILITY_PUBLIC": "Công khai",
+    "VISIBILITY_UNLISTED": "Không công khai",
+    "VISIBILITY_PRIVATE": "Riêng tư"
+  },
+  "leaderboard": {
+    "YOU_ARE_BANNED": "Bạn đã bị cấm!",
+    "ARCADE_SCORE_SPEED": "Điểm số",
+    "ACCURACY_SCORE": "Độ chính xác",
+    "ARCADE_SCORE_NO_SPEED": "Điểm số (không tính thưởng Tốc độ nhạc)",
+    "RANK_MATCH": "Điểm Đấu hạng",
+    "LEAST_COMBO_BREAKS": "Ít lượt mất Combo nhất",
+    "LEAST_MISSES": "Ít Miss nhất",
+    "PERFECT": "Nhiều Perfect nhất",
+    "BAD_ENGINE": "Không hỗ trợ gửi điểm cho Engine {engine_name}"
+  },
+  "background": {
+    "BACKGROUNDSELECT": "Hình nền mặc định",
+    "BACKGROUNDSELECTSUB": "Hãy chọn ảnh nền trong [Cấu hình].",
+    "USEBACKGROUNDDESC": "Chọn ảnh nền muốn dùng! \"Ảnh đĩa nhạc\" là ảnh bìa đi kèm khung nền PJSK, còn \"Ảnh nền tải lên\" là ảnh riêng do tác giả chart tải lên (nếu có).\n\nLƯU Ý: Nếu tác giả không tải lên ảnh nền riêng hoặc ảnh bị lỗi, hệ thống sẽ tự động dùng \"Ảnh đĩa nhạc\".",
+    "USEBACKGROUND": "Ảnh nền màn chơi",
+    "V1": "Ảnh đĩa nhạc (PJSK V1)",
+    "V3": "Ảnh đĩa nhạc (PJSK V3)",
+    "DEF_OR_V1": "Ảnh nền tải lên / PJSK V1",
+    "DEF_OR_V3": "Ảnh nền tải lên / PJSK V3",
+    "UPLOADED": "Ảnh nền do người dùng tải lên"
+  },
+  "playlist": {
+    "UPLOADED": "Chart của bạn",
+    "UPLOADEDSUB": "Xem tất cả chart bạn đã tải lên."
+  },
+  "notification": {
+    "NOTIFICATION": "Thông báo",
+    "none_past": "Bạn không có thông báo nào.",
+    "none": "Bạn không có thông báo chưa đọc.",
+    "UNREAD": "Thông báo chưa đọc",
+    "UNREAD_STATUS": "Chưa đọc",
+    "READ_STATUS": "Đã đọc",
+    "NOTIFICATION_DESC_UNREAD": "Bạn có thể xem lại toàn bộ thông báo và tin tức cũ bằng cách nhấn [Xem thêm]. Bạn cần đọc các thông báo nghiêm trọng chưa đọc trước khi tiếp tục vào Server.",
+    "NOTIFICATION_DESC": "Bạn có thể xem lại toàn bộ thông báo và tin tức cũ bằng cách nhấn [Xem thêm]. Hiện bạn không có thông báo nào chưa đọc.",
+    "severity": {
+      "critical": "Nghiêm trọng",
+      "important": "Quan trọng",
+      "moderate": "Trung bình",
+      "informational": "Thông tin"
+    },
+    "templates": {
+      "account_banned": {
+        "title": "Tài khoản bị cấm",
+        "body": "Tài khoản của bạn đã bị cấm do vi phạm quy tắc của chúng tôi.",
+        "deletion": "Toàn bộ nội dung của bạn đã bị ẩn và sẽ sớm bị xóa."
+      },
+      "chart_deleted": {
+        "title": "Chart đã bị xóa",
+        "body": "Chart \"{chart}\" của bạn đã bị xóa. Điều này thường do vi phạm quy tắc tải lên. Vui lòng xem lại hướng dẫn tải lên chart để biết thêm chi tiết."
+      },
+      "chart_visibility": {
+        "title": "Chế độ hiển thị chart đã thay đổi",
+        "body": "Chế độ hiển thị của chart \"{chart}\" đã được đổi thành {status}. Điều này thường do vi phạm chính sách tải lên, hãy kiểm tra lại để biết lý do. Sau khi chỉnh sửa cho phù hợp, bạn có thể chuyển chart về lại chế độ Công khai."
+      },
+      "comment_deleted": {
+        "title": "Bình luận đã bị xóa",
+        "body": "Bình luận của bạn đã bị xóa. Điều này thường do vi phạm quy tắc bình luận của chúng tôi.",
+        "chart": "Bình luận này được đăng tại chart \"{chart}\".",
+        "comment": "----------------------\nBÌNH LUẬN:\n\n{comment}"
+      },
+      "replay_deleted": {
+        "title": "Điểm bảng xếp hạng đã bị xóa",
+        "body": "Điểm trên bảng xếp hạng của bạn tại chart \"{chart}\" đã bị xóa. Điều này thường do vi phạm quy tắc của chúng tôi."
+      },
+      "chart_metadata": {
+        "title": "Thông tin chart đã thay đổi",
+        "body": "Đội ngũ kiểm duyệt đã chỉnh sửa các thông tin sau trên chart \"{chart}\" của bạn:\n{fields}\n\nĐiều này có thể do vi phạm chính sách tải lên, nhưng thường chỉ là các điều chỉnh nhỏ.",
+        "fields": {
+          "title": "Tiêu đề",
+          "artists": "Nghệ sĩ",
+          "charter": "Tên tác giả chart",
+          "rating": "Cấp độ",
+          "difficulty": "Độ khó",
+          "tags": "Tag",
+          "custom_tags": "Tag tùy chỉnh",
+          "description": "Mô tả"
+        }
+      },
+      "staff_pick": {
+        "title": "Staff Pick",
+        "body": "Chúc mừng! Chart \"{chart}\" của bạn đã được chọn vào danh sách Staff Pick."
+      },
+      "collaboration_invite": {
+        "title": "Lời mời hợp tác",
+        "body": "{inviter} đã mời bạn hợp tác trên chart \"{chart}\". Bạn có thể chấp nhận hoặc từ chối lời mời trên website.",
+        "expires": "Lời mời này sẽ hết hạn sau {1}."
+      },
+      "report_sent": {
+        "title": "Đã gửi tố cáo",
+        "chart": "Cảm ơn bạn! Đơn tố cáo của bạn về chart \"{chart}\" sẽ sớm được xem xét.",
+        "comment": "Cảm ơn bạn! Đơn tố cáo của bạn về một bình luận tại chart \"{chart}\" sẽ sớm được xem xét.",
+        "replay": "Cảm ơn bạn! Đơn tố cáo của bạn về một bản phát lại tại chart \"{chart}\" sẽ sớm được xem xét.",
+        "resource": "Cảm ơn bạn! Đơn tố cáo của bạn về \"{resource}\" sẽ sớm được xem xét."
+      },
+      "report_dismissed": {
+        "title": "Tố cáo không được chấp nhận",
+        "chart": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về chart \"{chart}\" và không phát hiện vấn đề nào. Nếu muốn trao đổi thêm, vui lòng mở ticket trong server Discord của chúng tôi.",
+        "comment": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về một bình luận tại chart \"{chart}\" và không phát hiện vấn đề nào. Nếu muốn trao đổi thêm, vui lòng mở ticket trong server Discord của chúng tôi.",
+        "replay": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về một bản phát lại tại chart \"{chart}\" và không phát hiện vấn đề nào. Nếu muốn trao đổi thêm, vui lòng mở ticket trong server Discord của chúng tôi.",
+        "resource": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về \"{resource}\" và không phát hiện vấn đề nào. Nếu muốn trao đổi thêm, vui lòng mở ticket trong server Discord của chúng tôi."
+      },
+      "report_resolved": {
+        "title": "Tố cáo đã được xử lý",
+        "chart": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về chart \"{chart}\" và đã tiến hành xử lý. Cảm ơn bạn đã đóng góp!",
+        "comment": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về một bình luận tại chart \"{chart}\" và đã tiến hành xử lý. Cảm ơn bạn đã đóng góp!",
+        "replay": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về một bản phát lại tại chart \"{chart}\" và đã tiến hành xử lý. Cảm ơn bạn đã đóng góp!",
+        "resource": "Đội ngũ kiểm duyệt đã xem xét tố cáo của bạn về \"{resource}\" và đã tiến hành xử lý. Cảm ơn bạn đã đóng góp!"
+      },
+      "unknown": {
+        "title": "Thông báo",
+        "body": "Thông báo này chưa thể hiển thị trực tiếp trong Sonolus. Vui lòng kiểm tra trên website."
+      }
+    }
+  }
 }
