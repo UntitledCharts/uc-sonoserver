@@ -40,7 +40,6 @@ async def server_info(context: Context, state: State) -> Response:
         Response: The server info.
     """
     loc = state.loc
-    resources = context.resources
     logged_in = bool(state.session)
     banner = await context.banner.get()
     me: Me | None = None
@@ -113,44 +112,6 @@ async def server_info(context: Context, state: State) -> Response:
                 ("v1", loc.background.V1),
             ],
             description=state.owo(loc.background.USEBACKGROUNDDESC),
-        )
-    )
-    engines = await resources.engines(state.localization, state.fallback_localization)
-    options.append(
-        select_option(
-            "defaultengine",
-            loc.default_engine,
-            engines[0].item.name,
-            [(engine.item.name, engine.item.title) for engine in engines],
-            description=state.owo(loc.default_engine_desc),
-        )
-    )
-    skins = await resources.skins()
-    themes = sorted({theme for skin in skins for theme in skin.themes})
-    options.append(
-        select_option(
-            "defaultskin",
-            loc.default_skin,
-            "engine_default",
-            [("engine_default", "#DEFAULT"), *((theme, theme) for theme in themes)],
-            description=state.owo(loc.default_skin_desc),
-        )
-    )
-    particles = await resources.particles()
-    options.append(
-        select_option(
-            "defaultparticle",
-            loc.default_particle,
-            "engine_default",
-            [
-                ("engine_default", "#DEFAULT"),
-                *(
-                    (particle.item.name, particle.item.title)
-                    for particle in particles
-                    if not particle.engine_specific
-                ),
-            ],
-            description=state.owo(loc.default_particle_desc),
         )
     )
     options.append(

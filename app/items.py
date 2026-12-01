@@ -21,18 +21,16 @@ from app.context import AppContext
 from app.errors import SonolusError
 from app.localization import Loc
 from app.rated import SPOTLIGHT_TIER, STAFF_PICK_TIER
-from app.resources import CompiledSkin, LevelBackgroundFiles
+from app.resources import LevelBackgroundFiles
 from app.sonolus_core import (
     BackgroundItem,
     EngineItem,
     LevelItem,
-    ParticleItem,
     PostItem,
     ReplayItem,
     ServerForm,
     ServerItemCommunityComment,
     ServerItemLeaderboardRecord,
-    SkinItem,
     SonolusModel,
     Srl,
     Tag,
@@ -40,7 +38,7 @@ from app.sonolus_core import (
     UseItemUseDefaultTrue,
     UserItem,
 )
-from app.state import ENGINE_DEFAULT, RequestState
+from app.state import RequestState
 from app.timefmt import epoch_ms, time_ago, time_until
 
 ItemT = TypeVar("ItemT", bound=SonolusModel)
@@ -167,7 +165,7 @@ def uwu_fields(item: ItemT, state: RequestState, fields: Iterable[str]) -> ItemT
     update: dict[str, str] = {}
     for field in fields:
         value = getattr(item, field, None)
-        if value:
+        if value and "##LOCALIZE:" not in value:
             update[field] = state.owo(value, symbols=field != "author")
     return item.model_copy(update=update) if update else item.model_copy()
 
@@ -222,8 +220,7 @@ class LevelKit:
         background: The PLEASE-SELECT background, the base of every level background.
         background_files: Layouts and configurations of generated and uploaded level backgrounds.
         engines: Engine items keyed by name.
-        particle: Particle item from the configuration, None for the engine default.
-        skins: Compiled skins.
+        default_engine: Engine used when a level does not specify one.
         official_tags: Official tags keyed by tag.
     """
 
@@ -233,8 +230,7 @@ class LevelKit:
     background: BackgroundItem
     background_files: LevelBackgroundFiles
     engines: dict[str, EngineItem]
-    particle: ParticleItem | None
-    skins: list[CompiledSkin]
+    default_engine: EngineItem
     official_tags: dict[str, OfficialTag]
 
     def engine(self, name: str) -> EngineItem:
@@ -250,32 +246,6 @@ class LevelKit:
         if engine is None:
             raise SonolusError(404, self.state.loc.item_not_found("Engine", name))
         return engine
-
-    def _skin(self, engine_name: str) -> SkinItem | None:
-        """Pick the skin of the player's chosen theme for an engine, preferring their language.
-
-        Args:
-            engine_name: Engine the level uses.
-
-        Returns:
-            SkinItem | None: The skin, or None for the engine default.
-        """
-        candidates = [
-            skin
-            for skin in self.skins
-            if skin.themes
-            and self.state.skin in skin.themes
-            and (not skin.engines or engine_name in skin.engines)
-        ]
-        if not candidates:
-            return None
-        for skin in candidates:
-            if skin.locale == self.state.localization:
-                return skin.item
-        for skin in candidates:
-            if skin.locale is None:
-                return skin.item
-        return candidates[0].item
 
     def _background(self, chart: Chart) -> BackgroundItem:
         """Build a level's background from the configured background choice.
@@ -399,15 +369,13 @@ class LevelKit:
         Args:
             chart: The chart.
             context: ``list`` for listings, ``level`` for the details page.
-            use_engine: Engine to use instead of the configured one.
+            use_engine: Engine recorded on a replay, including its previous names.
 
         Returns:
             LevelItem: The level.
         """
         state = self.state
-        engine_name = use_engine or state.engine
-        engine = self.engine(engine_name)
-        skin = None if state.skin == ENGINE_DEFAULT else self._skin(engine_name)
+        engine = self.default_engine if use_engine is None else self.engine(use_engine)
         files = chart.files
         return LevelItem(
             name=f"{self.prefix}{chart.id}",
@@ -425,20 +393,12 @@ class LevelKit:
             ),
             tags=self._tags(chart, context),
             engine=engine,
-            useSkin=(
-                UseItemUseDefaultTrue(useDefault=True)
-                if skin is None
-                else UseItemUseDefaultFalse[SkinItem](useDefault=False, item=skin)
-            ),
+            useSkin=UseItemUseDefaultTrue(useDefault=True),
             useBackground=UseItemUseDefaultFalse[BackgroundItem](
                 useDefault=False, item=self._background(chart)
             ),
             useEffect=UseItemUseDefaultTrue(useDefault=True),
-            useParticle=(
-                UseItemUseDefaultTrue(useDefault=True)
-                if self.particle is None
-                else UseItemUseDefaultFalse[ParticleItem](useDefault=False, item=self.particle)
-            ),
+            useParticle=UseItemUseDefaultTrue(useDefault=True),
             cover=srl(files.jacket),
             bgm=srl(files.music),
             preview=srl(files.preview) if files.preview else srl(files.music),
@@ -476,20 +436,18 @@ async def level_kit(context: AppContext, state: RequestState) -> LevelKit:
     official_tags = await known_tags(context)
     backgrounds = await resources.backgrounds(state.localization, state.fallback_localization)
     engines = await resources.engines(state.localization, state.fallback_localization)
-    particle: ParticleItem | None = None
-    if state.particle != ENGINE_DEFAULT:
-        particle = next(
-            item.item for item in await resources.particles() if item.item.name == state.particle
-        )
+    if not engines:
+        raise SonolusError(404, state.loc.items_not_found("engines"))
     return LevelKit(
         state=state,
         source=context.config.server.public_url,
         prefix=context.config.sonolus.chart_prefix,
         background=next(item for item in backgrounds if item.name == "PLEASE-SELECT"),
         background_files=await resources.level_backgrounds(),
-        engines={engine.item.name: engine.item for engine in engines},
-        particle=particle,
-        skins=await resources.skins(),
+        engines={
+            name: engine.item for engine in engines for name in [engine.item.name, *engine.aliases]
+        },
+        default_engine=engines[0].item,
         official_tags={tag.tag: tag for tag in official_tags},
     )
 
