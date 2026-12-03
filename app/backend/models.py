@@ -315,8 +315,8 @@ class Resource(BackendModel):
     thumbnail: FileRef
     files: dict[str, FileRef]
     settings: dict[str, Any] = {}
-    tags: list[ResourceTag] = []
-    aliases: list[str] = []
+    tags: list[ResourceTag]
+    aliases: list[str]
     is_own: bool = False
 
 

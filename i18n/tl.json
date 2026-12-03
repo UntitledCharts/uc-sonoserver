@@ -36,10 +36,6 @@
   "on": "On",
   "off": "Off",
   "time_ago": "{time_ago} ang nakalipas",
-  "default_particle": "Default na Lebel ng Partikula",
-  "default_particle_desc": "Pumili ng default na lebel ng partikula na i-lalapat!",
-  "default_engine": "Server Engine",
-  "default_engine_desc": "Pumili ng server engine na gagamitin!",
   "notifications_plural": "Mayroon kang {num} bagong notifications!\nAng mga Sistematikong notifications  ay pwedeng mahanap sa \"Posts\". Pakiusap na basahin ang mga ito bago tumuloy sa server.",
   "notifications_singular": "Mayroon kang isang {num} bagong notification!\nAng mga Sistematikong notifications  ay pwedeng mahanap sa \"Posts\". Pakiusap na basahin ito bago tumuloy sa server.",
   "search": {

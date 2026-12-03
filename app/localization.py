@@ -1850,60 +1850,6 @@ class Loc(_Group):
         return self._get("you")
 
     @property
-    def default_particle(self) -> str:
-        """The ``default_particle`` text.
-
-        Returns:
-            str: The localized text.
-        """
-        return self._get("default_particle")
-
-    @property
-    def default_particle_desc(self) -> str:
-        """The ``default_particle_desc`` text.
-
-        Returns:
-            str: The localized text.
-        """
-        return self._get("default_particle_desc")
-
-    @property
-    def default_engine(self) -> str:
-        """The ``default_engine`` text.
-
-        Returns:
-            str: The localized text.
-        """
-        return self._get("default_engine")
-
-    @property
-    def default_engine_desc(self) -> str:
-        """The ``default_engine_desc`` text.
-
-        Returns:
-            str: The localized text.
-        """
-        return self._get("default_engine_desc")
-
-    @property
-    def default_skin(self) -> str:
-        """The ``default_skin`` text.
-
-        Returns:
-            str: The localized text.
-        """
-        return self._get("default_skin")
-
-    @property
-    def default_skin_desc(self) -> str:
-        """The ``default_skin_desc`` text.
-
-        Returns:
-            str: The localized text.
-        """
-        return self._get("default_skin_desc")
-
-    @property
     def uwu(self) -> str:
         """The ``uwu`` text.
 
