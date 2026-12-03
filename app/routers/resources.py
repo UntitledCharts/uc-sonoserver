@@ -107,10 +107,17 @@ async def resource_items(
                 )
             ]
         case "skins":
+            compatible_names = set()
+            if for_engine:
+                engines = await resources.engines(state.localization, state.fallback_localization)
+                if engines:
+                    compatible_names = {engines[0].item.name, *engines[0].aliases}
             return [
                 skin.item
                 for skin in await resources.skins()
-                if not for_engine or not skin.engines or state.engine in skin.engines
+                if not compatible_names
+                or not skin.engines
+                or not compatible_names.isdisjoint(skin.engines)
             ]
         case "backgrounds":
             return list(
@@ -173,7 +180,7 @@ async def community_page(
 
 async def community_details(
     context: AppContext, state: RequestState, item_type: str, item_name: str
-) -> tuple[Any, list[ServerForm]] | None:
+) -> tuple[Any, list[ServerForm], str] | None:
     """Look up a resource an account uploaded, with the report action for other players.
 
     Args:
@@ -207,7 +214,7 @@ async def community_details(
                 reason_values(loc, "resource", reasons.resource),
             )
         )
-    return community_item(resource, context.config.server.public_url), actions
+    return community_item(resource, context.config.server.public_url), actions, resource.description
 
 
 @router.get("/sonolus/{item_type}/info")
@@ -315,7 +322,7 @@ async def resource_details(
 
     Args:
         item_type: Plural item type.
-        item_name: Item name; any name resolves to the default background.
+        item_name: Item name or a previous name of an official resource.
         context: App context.
         state: Player configuration.
 
@@ -323,40 +330,37 @@ async def resource_details(
         Response: The item details.
     """
     loc = state.loc
-    description: str | None = None
+    items = await resource_items(context, state, item_type, for_engine=False)
+    if items is None:
+        raise SonolusError(404, loc.item_not_found(item_type, item_name))
+
+    official = await context.resources.official_resource(item_type.removesuffix("s"), item_name)
+    name = official.name if official else item_name
+    item = next((entry for entry in items if entry.name == name), None)
     actions: list[ServerForm] = []
-    if item_type == "backgrounds":
-        item: Any = (
-            await context.resources.backgrounds(state.localization, state.fallback_localization)
-        )[0]
-        if item.name != item_name:
-            title = item_name.title()
-            item = item.model_copy(update={"name": item_name, "title": title, "subtitle": title})
-    else:
-        items = await resource_items(context, state, item_type, for_engine=False)
-        if items is None:
-            raise SonolusError(404, loc.item_not_found(item_type, item_name))
-        item = next((entry for entry in items if entry.name == item_name), None)
-        if item is None and item_type in COMMUNITY_KINDS:
-            found = await community_details(context, state, item_type, item_name)
-            if found is not None:
-                item, actions = found
-        if item is None:
-            raise SonolusError(
-                404,
-                loc.item_not_found(item_type.capitalize().removesuffix("s"), item_name),
-            )
-        if item_type == "engines":
-            engines = await context.resources.engines(
-                state.localization, state.fallback_localization
-            )
-            raw = next(engine.description for engine in engines if engine.item.name == item_name)
-            description = state.owo(raw) if raw else None
+    description = official.description if official else None
+    if item is None and item_type == "backgrounds" and item_name == "configured":
+        builtin = next(entry for entry in items if entry.name == "PLEASE-SELECT")
+        item = builtin.model_copy(
+            update={"name": item_name, "title": item_name.title(), "subtitle": item_name.title()}
+        )
+    if item is None and item_type in COMMUNITY_KINDS:
+        found = await community_details(context, state, item_type, item_name)
+        if found is not None:
+            item, actions, description = found
+    if item is None:
+        raise SonolusError(
+            404, loc.item_not_found(item_type.capitalize().removesuffix("s"), item_name)
+        )
+    if official and name != item_name:
+        item = item.model_copy(update={"name": item_name})
+    if description and "##LOCALIZE:" not in description:
+        description = state.owo(description)
     model = ServerItemDetails[ITEM_CLASSES[item_type]]
     return respond(
         model(
             item=uwu_items([item], state)[0],
-            description=description,
+            description=description or None,
             actions=actions,
             hasCommunity=False,
             leaderboards=[],

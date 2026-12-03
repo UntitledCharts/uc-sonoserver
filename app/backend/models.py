@@ -279,6 +279,13 @@ class ChartDetails(Chart):
     viewer: ChartViewer
 
 
+class ResourceTag(BackendModel):
+    """Display text or an icon carried by a resource tag."""
+
+    title: str | None = None
+    icon: str | None = None
+
+
 class Resource(BackendModel):
     """An engine, skin, particle or effect from the backend.
 
@@ -308,6 +315,8 @@ class Resource(BackendModel):
     thumbnail: FileRef
     files: dict[str, FileRef]
     settings: dict[str, Any] = {}
+    tags: list[ResourceTag] = []
+    aliases: list[str] = []
     is_own: bool = False
 
 

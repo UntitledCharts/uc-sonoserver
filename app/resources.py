@@ -3,7 +3,7 @@ import gzip
 import hashlib
 import json
 import os
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -23,6 +23,7 @@ from app.sonolus_core import (
     PostItem,
     SkinItem,
     Srl,
+    Tag,
 )
 
 ValueT = TypeVar("ValueT")
@@ -35,6 +36,7 @@ ITEM_VERSIONS: dict[str, Any] = {
         ("skin", SkinItem),
         ("particle", ParticleItem),
         ("effect", EffectItem),
+        ("background", BackgroundItem),
     )
 }
 
@@ -107,13 +109,35 @@ class CompiledEngine:
 
     Attributes:
         item: The engine item.
-        description: Engine description shown on its details page.
         sort_order: Position in engine lists, lower first.
+        is_default: Whether this is the server default engine.
+        aliases: Earlier Sonolus item names used by replays and links.
     """
 
     item: EngineItem
-    description: str | None
     sort_order: float
+    is_default: bool
+    aliases: list[str]
+
+
+def resource_index(items: Iterable[tuple[str, list[str], ValueT]]) -> dict[str, ValueT]:
+    """Prefer current names and omit aliases claimed by more than one item."""
+    canonical: dict[str, ValueT] = {}
+    aliases: dict[str, ValueT] = {}
+    ambiguous: set[str] = set()
+    for name, previous, item in items:
+        canonical[name] = item
+        for alias in set(previous):
+            if alias in aliases:
+                ambiguous.add(alias)
+            else:
+                aliases[alias] = item
+    return {**{key: value for key, value in aliases.items() if key not in ambiguous}, **canonical}
+
+
+def engine_items(engines: Iterable[CompiledEngine]) -> dict[str, EngineItem]:
+    """Index compiled engines for level playback and replay submission."""
+    return resource_index((engine.item.name, engine.aliases, engine.item) for engine in engines)
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -153,6 +177,28 @@ def _srl(file: FileRef) -> Srl:
     return Srl(hash=file.hash, url=file.url)
 
 
+def resource_tags(resource: Resource) -> list[Tag]:
+    """Convert persisted metadata to Sonolus tags."""
+    return [Tag(title=tag.title, icon=tag.icon) for tag in resource.tags]
+
+
+def background_item(resource: Resource, source: str) -> BackgroundItem:
+    """Build a Sonolus background item from an official resource."""
+    return BackgroundItem(
+        name=resource.name,
+        source=source,
+        version=ITEM_VERSIONS["background"],
+        title=resource.title,
+        subtitle=resource.subtitle,
+        author=resource.author,
+        tags=resource_tags(resource),
+        thumbnail=_srl(resource.thumbnail),
+        data=_srl(resource.files["data"]),
+        image=_srl(resource.files["image"]),
+        configuration=_srl(resource.files["configuration"]),
+    )
+
+
 def skin_item(resource: Resource, source: str) -> SkinItem:
     """Build a skin item from a backend resource.
 
@@ -170,7 +216,7 @@ def skin_item(resource: Resource, source: str) -> SkinItem:
         title=resource.title,
         subtitle=resource.subtitle,
         author=resource.author,
-        tags=[],
+        tags=resource_tags(resource),
         thumbnail=_srl(resource.thumbnail),
         data=_srl(resource.files["data"]),
         texture=_srl(resource.files["texture"]),
@@ -194,7 +240,7 @@ def particle_item(resource: Resource, source: str) -> ParticleItem:
         title=resource.title,
         subtitle=resource.subtitle,
         author=resource.author,
-        tags=[],
+        tags=resource_tags(resource),
         thumbnail=_srl(resource.thumbnail),
         data=_srl(resource.files["data"]),
         texture=_srl(resource.files["texture"]),
@@ -218,7 +264,7 @@ def effect_item(resource: Resource, source: str) -> EffectItem:
         title=resource.title,
         subtitle=resource.subtitle,
         author=resource.author,
-        tags=[],
+        tags=resource_tags(resource),
         thumbnail=_srl(resource.thumbnail),
         data=_srl(resource.files["data"]),
         audio=_srl(resource.files["audio"]),
@@ -487,7 +533,7 @@ class Resources:
 
         return await self._cached("level_backgrounds", build)
 
-    async def backgrounds(self, locale: str, fallback: str | None = None) -> list[BackgroundItem]:
+    async def _builtin_backgrounds(self, locale: str, fallback: str | None) -> list[BackgroundItem]:
         """Compile the backgrounds.
 
         Args:
@@ -543,6 +589,26 @@ class Resources:
             return items
 
         return await self._cached(f"backgrounds_{chain}", build)
+
+    async def backgrounds(self, locale: str, fallback: str | None = None) -> list[BackgroundItem]:
+        """List the built-in and dashboard-managed backgrounds."""
+        builtin = await self._builtin_backgrounds(locale, fallback)
+
+        async def build(found: list[Resource]) -> list[BackgroundItem]:
+            return [
+                background_item(item, self._source) for item in found if item.kind == "background"
+            ]
+
+        return builtin + await self._official_cached("backgrounds", build)
+
+    async def official_resource(self, kind: str, name: str) -> Resource | None:
+        """Look up a current official resource, accepting old Sonolus item names."""
+        source = await self._backend.official_resources()
+        return resource_index(
+            (item.name, item.aliases, item)
+            for item in source
+            if item.kind == kind and servable(item)
+        ).get(name)
 
     async def _official_cached(
         self, key: str, build: Callable[[list[Resource]], Awaitable[ValueT]]
@@ -714,19 +780,30 @@ class Resources:
             list[CompiledEngine]: The engines in sort order.
         """
         code, second = self._locales.resolve(locale, fallback)
-        backgrounds = await self.backgrounds(code, second)
+        builtin = await self._builtin_backgrounds(code, second)
 
         async def build(found: list[Resource]) -> list[CompiledEngine]:
             # the same snapshot the engines come from, a refresh meanwhile can't mix them up
             skins = self._skins_from(found)
             effects = self._effects_from(found)
             particles = self._particles_from(found)
+            backgrounds = builtin + [
+                background_item(item, self._source) for item in found if item.kind == "background"
+            ]
             items: list[CompiledEngine] = []
             for engine in found:
                 if engine.kind != "engine":
                     continue
                 settings = engine.settings
-                skin_name = (settings.get("skin_locales") or {}).get(code) or settings["skin"]
+                skins_by_locale = {
+                    locale.lower().replace("_", "-"): name
+                    for locale, name in (settings.get("skin_locales") or {}).items()
+                }
+                skin_name = (
+                    skins_by_locale.get(code.lower())
+                    or (skins_by_locale.get(second.lower()) if second else None)
+                    or settings["skin"]
+                )
                 try:
                     skin = next(item for item in skins if item.item.name == skin_name)
                     effect = next(item for item in effects if item.name == settings["effect"])
@@ -749,7 +826,7 @@ class Resources:
                     title=engine.title,
                     subtitle=engine.subtitle,
                     author=engine.author,
-                    tags=[],
+                    tags=resource_tags(engine),
                     skin=skin.item,
                     background=background,
                     effect=effect,
@@ -766,11 +843,15 @@ class Resources:
                 items.append(
                     CompiledEngine(
                         item=item,
-                        description=engine.description or None,
                         sort_order=float("inf") if order is None else order,
+                        is_default=bool(settings.get("is_default")),
+                        aliases=engine.aliases,
                     )
                 )
-            return sorted(items, key=lambda engine: (engine.sort_order, engine.item.title.lower()))
+            return sorted(
+                items,
+                key=lambda engine: (not engine.is_default, engine.sort_order, engine.item.name),
+            )
 
         return await self._official_cached(f"engines_{code}_{second}", build)
 
@@ -782,11 +863,20 @@ class Resources:
         """
 
         async def build(found: list[Resource]) -> dict[str, list[EngineOption]]:
-            rules: dict[str, list[EngineOption]] = {}
+            indexed: list[tuple[str, list[str], list[EngineOption] | None]] = []
             for engine in found:
-                if engine.kind == "engine" and engine.settings.get("can_be_ranked"):
+                if engine.kind != "engine":
+                    continue
+                options = None
+                if engine.settings.get("can_be_ranked"):
                     configuration = await self._configuration(engine)
-                    rules[engine.name] = engine_options(configuration, engine.settings)
-            return rules
+                    options = engine_options(configuration, engine.settings)
+                # Unrankable engines still own their current names and aliases.
+                indexed.append((engine.name, engine.aliases, options))
+            return {
+                name: options
+                for name, options in resource_index(indexed).items()
+                if options is not None
+            }
 
         return await self._official_cached("engine_rules", build)
