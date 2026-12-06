@@ -9,8 +9,10 @@ import aiohttp
 
 from app.backend.client import BackendError
 from app.backend.models import (
+    AccountSummary,
     Chart,
     Comment,
+    CommentQuote,
     FileRef,
     LeaderboardRecord,
     Notification,
@@ -149,6 +151,18 @@ def user_item(account: TaggedAccount) -> UserItem:
         handle=str(account.handle),
         tags=account_tags(account),
     )
+
+
+def account_label(account: AccountSummary) -> str:
+    """Name an account the way comments and notifications do.
+
+    Args:
+        account: The account.
+
+    Returns:
+        str: ``username#handle``.
+    """
+    return f"{account.username}#{account.handle}"
 
 
 def uwu_fields(item: ItemT, state: RequestState, fields: Iterable[str]) -> ItemT:
@@ -450,36 +464,104 @@ async def level_kit(context: AppContext, state: RequestState) -> LevelKit:
     )
 
 
+def quote_block(quote: CommentQuote, loc: Loc, limit: int) -> str:
+    """Quote the comment a reply answers, shortened to one line.
+
+    Args:
+        quote: The answered comment.
+        loc: Player locale.
+        limit: Most characters of its text shown.
+
+    Returns:
+        str: The quote lines.
+    """
+    if quote.deleted:
+        snippet = loc.social.quote_deleted
+    elif quote.blocked:
+        snippet = loc.social.quote_blocked
+    else:
+        snippet = " ".join((quote.content or "").split())
+        if len(snippet) > limit:
+            snippet = snippet[:limit].rstrip() + "..."
+    lines = [f">> {account_label(quote.author)}"] if quote.author and not quote.blocked else []
+    lines.append(f"> {snippet}")
+    return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class CommentForms:
+    """Forms offered on each comment of a list.
+
+    Attributes:
+        report: Report form on other players' comments, None for none.
+        reply: Reply form, None when logged out.
+        quote_limit: Most characters of an answered comment quoted above a reply.
+    """
+
+    report: ServerForm | None
+    reply: ServerForm | None
+    quote_limit: int
+
+
 def comment_item(
-    comment: Comment, state: RequestState, can_moderate: bool, report: ServerForm | None
+    comment: Comment, state: RequestState, can_moderate: bool, forms: CommentForms
 ) -> ServerItemCommunityComment:
-    """Turn a backend comment into a community comment.
+    """Turn a backend comment into a community comment, quoting the comment it answers.
+
+    Comments from blocked accounts only say so; their text sits behind a Show action.
 
     Args:
         comment: The comment.
         state: Player configuration.
         can_moderate: Whether the viewer may delete any comment.
-        report: Report form offered on other players' comments, None for none.
+        forms: Forms offered on comments.
 
     Returns:
         ServerItemCommunityComment: The comment.
     """
+    loc = state.loc
     author = comment.author
-    username = f"{author.username}#{author.handle}" if author else ""
+    username = account_label(author) if author else ""
+    actions: list[ServerForm] = []
     if comment.deleted:
         content = (
             DELETED_COMMENT
             if comment.content is None
             else DELETED_COMMENT_MOD_VIEW + comment.content
         )
+    elif comment.blocked:
+        content = loc.social.blocked_comment
+        actions.append(
+            ServerForm(
+                type="show",
+                title="#SHOW",
+                icon="show",
+                description=state.owo(comment.content or ""),
+                requireConfirmation=True,
+                options=[],
+            )
+        )
     else:
         content = comment.content or ""
-    actions: list[ServerForm] = []
+        if comment.reply_to is not None:
+            content = f"{quote_block(comment.reply_to, loc, forms.quote_limit)}\n\n{content}"
+    if comment.reply_to is not None:
+        actions.append(
+            ServerForm(
+                type="quote",
+                title=loc.social.go_to_quote,
+                icon="arrowUp",
+                requireConfirmation=False,
+                options=[],
+            )
+        )
     if not comment.deleted:
+        if forms.reply is not None:
+            actions.append(forms.reply)
         if comment.is_own or can_moderate:
             actions.append(delete_form())
-        if report is not None and not comment.is_own:
-            actions.append(report)
+        if forms.report is not None and not comment.is_own:
+            actions.append(forms.report)
     return ServerItemCommunityComment(
         name=str(comment.id),
         author=state.owo(username, symbols=False),
@@ -563,6 +645,20 @@ def param_text(params: Mapping[str, Any], key: str) -> str:
     """
     value = params.get(key)
     return "" if value is None else str(value)
+
+
+def param_list(params: Mapping[str, Any], key: str) -> list[str]:
+    """Read a list of texts from notification params.
+
+    Args:
+        params: Notification params.
+        key: Param key.
+
+    Returns:
+        list[str]: The texts, empty when the param is missing or not a list.
+    """
+    value = params.get(key)
+    return [str(entry) for entry in value] if isinstance(value, list) else []
 
 
 def param_time(params: Mapping[str, Any], key: str) -> datetime | None:
@@ -649,6 +745,41 @@ def template_body(template: str, params: Mapping[str, Any], loc: Loc) -> str:
             expires = param_time(params, "expires_at")
             if expires is not None and expires > datetime.now(timezone.utc):
                 parts.append(templates.collaboration_invite_expires(time_until(expires)))
+        case "collaboration_accepted":
+            parts = [templates.collaboration_accepted(chart, param_text(params, "collaborator"))]
+        case "collaboration_permissions":
+            granted = params.get("permissions")
+            names = (
+                [templates.collaboration_permission(str(name)) for name in granted]
+                if isinstance(granted, list)
+                else []
+            )
+            parts = [
+                templates.collaboration_permissions(chart, "\n".join(f"- {name}" for name in names))
+            ]
+        case "collaboration_removed":
+            parts = [templates.collaboration_removed(chart)]
+        case "ownership_offer":
+            parts = [templates.ownership_offer(chart, param_text(params, "owner"))]
+            expires = param_time(params, "expires_at")
+            if expires is not None and expires > datetime.now(timezone.utc):
+                parts.append(templates.ownership_offer_expires(time_until(expires)))
+        case "ownership_accepted":
+            parts = [templates.ownership_accepted(chart, param_text(params, "owner"))]
+        case "chart_comment" | "comment_reply" | "new_follower":
+            actors = param_list(params, "actors")
+            more = max(len(param_list(params, "actor_ids")) - len(actors), 0)
+            parts = [templates.grouped(template, ", ".join(actors), more, chart)]
+            comment = param_text(params, "comment")
+            if template != "new_follower" and comment:
+                parts.append(templates.latest(template, comment))
+        case "followed_published":
+            parts = [templates.followed_published(chart, param_text(params, "owner"))]
+        case "followed_scheduled":
+            parts = [templates.followed_scheduled(chart, param_text(params, "owner"))]
+            publish_at = param_time(params, "publish_at")
+            if publish_at is not None and publish_at > datetime.now(timezone.utc):
+                parts.append(templates.followed_scheduled_when(time_until(publish_at)))
         case "report_sent" | "report_dismissed" | "report_resolved":
             parts = [
                 templates.report(

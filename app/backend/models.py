@@ -121,12 +121,17 @@ class TaggedAccount(AccountSummary):
 
 
 class PublicAccount(TaggedAccount):
-    """Public profile data, read for its identity and tag flags.
+    """Public profile data, read for its identity, tag flags and follow counts.
 
     Attributes:
         banned: Whether the account is banned.
         permissions: Staff permissions the account holds.
+        followers: Accounts following it.
+        following: Accounts it follows.
     """
+
+    followers: int
+    following: int
 
 
 class ChartFiles(BackendModel):
@@ -203,6 +208,9 @@ class Chart(BackendModel):
         status: Visibility.
         chart_tier: Staff tier: 0 not picked, 1 staff pick, 2 Spotlight Chart.
         owner: Owning account.
+        credited: Collaborators credited on the chart, earliest first.
+        chart_permissions: The viewer's chart permissions, on lists of their own and shared
+            charts only.
         charter: Free-text charter name.
         like_count: Likes.
         comment_count: Comments.
@@ -225,6 +233,8 @@ class Chart(BackendModel):
     status: str
     chart_tier: int = 0
     owner: AccountSummary
+    credited: list[AccountSummary]
+    chart_permissions: list[str] | None = None
     charter: str
     like_count: int
     comment_count: int
@@ -334,6 +344,24 @@ class Page(BackendModel, Generic[ItemT]):
     page_count: int
 
 
+class CommentQuote(BackendModel):
+    """The comment a reply answers.
+
+    Attributes:
+        id: Comment id.
+        author: Its author, None when the account is gone.
+        content: Text, None when deleted and the viewer can't moderate.
+        deleted: Whether it was deleted.
+        blocked: Whether the viewer blocked its author.
+    """
+
+    id: int
+    author: AccountSummary | None = None
+    content: str | None = None
+    deleted: bool
+    blocked: bool
+
+
 class Comment(BackendModel):
     """A comment.
 
@@ -343,6 +371,8 @@ class Comment(BackendModel):
         content: Text, None when deleted and the viewer can't moderate.
         deleted: Whether the comment was deleted.
         is_own: Whether the viewer wrote it.
+        blocked: Whether the viewer blocked its author.
+        reply_to: The comment it answers, None when it isn't a reply or that comment is gone.
         created_at: Posting time.
     """
 
@@ -351,6 +381,8 @@ class Comment(BackendModel):
     content: str | None = None
     deleted: bool
     is_own: bool
+    blocked: bool
+    reply_to: CommentQuote | None = None
     created_at: datetime
 
 
@@ -362,6 +394,28 @@ class CommentPage(Page[Comment]):
     """
 
     can_moderate: bool
+
+
+class CommentLocation(BackendModel):
+    """A comment and the page of its chart's comment list it's on.
+
+    Attributes:
+        comment: The comment.
+        page: Zero-based page.
+    """
+
+    comment: Comment
+    page: int
+
+
+class ChartNotificationSettings(BackendModel):
+    """Which notifications about one chart the account gets.
+
+    Attributes:
+        notifications: Template to whether it's sent for this chart.
+    """
+
+    notifications: dict[str, bool]
 
 
 class ReplayFiles(BackendModel):
@@ -504,16 +558,68 @@ class Me(BackendModel):
     unread_critical_notifications: int = 0
 
 
+class ProfileViewer(BackendModel):
+    """How the logged-in viewer relates to a profile.
+
+    Attributes:
+        following: Whether the viewer follows the account.
+        notify: Whether the viewer hears about its new charts.
+        blocked: Whether the viewer blocked the account.
+    """
+
+    following: bool
+    notify: bool
+    blocked: bool
+
+
 class Profile(BackendModel):
     """A public profile with its most liked charts.
 
     Attributes:
         account: Public profile.
-        charts: Most liked public charts.
+        charts: Most liked public charts it owns.
+        collaborations: Most liked public charts crediting it as a collaborator.
+        viewer: The viewer's follow and block state, None when logged out or on their own profile.
     """
 
     account: PublicAccount
     charts: list[Chart]
+    collaborations: list[Chart]
+    viewer: ProfileViewer | None = None
+
+
+class FollowEntry(BackendModel):
+    """An account in a follower, following or block list.
+
+    Attributes:
+        account: The account.
+        created_at: When the follow or block started.
+    """
+
+    account: TaggedAccount
+    created_at: datetime
+
+
+class PendingInvite(BackendModel):
+    """A collaboration invite the player hasn't answered yet.
+
+    Attributes:
+        id: Invite id.
+        chart_id: Chart id.
+    """
+
+    id: str
+    chart_id: str
+
+
+class PendingOffer(BackendModel):
+    """An ownership offer the player hasn't answered yet.
+
+    Attributes:
+        chart_id: Chart id.
+    """
+
+    chart_id: str
 
 
 class NewSession(BackendModel):

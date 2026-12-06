@@ -76,7 +76,7 @@ async def server_info(context: Context, state: State) -> Response:
         ServerInfoConfigurationButton(type="configuration"),
     ]
     if logged_in:
-        buttons.append(ServerInfoItemButton(type="playlist"))
+        buttons += [ServerInfoItemButton(type="playlist"), ServerInfoItemButton(type="user")]
     if state.show_resource_buttons == "1":
         buttons += [
             ServerInfoItemButton(type=kind)

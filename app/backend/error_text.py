@@ -67,6 +67,7 @@ class Site(StrEnum):
         REPLAY_UPLOAD: Uploading a replay.
         RECORD_DELETE: Deleting a leaderboard record.
         REPORT: Reporting a level, comment or replay.
+        SOCIAL: Following, blocking, answering invites and offers, and chart notification settings.
     """
 
     DETAIL = "detail"
@@ -85,6 +86,7 @@ class Site(StrEnum):
     REPLAY_UPLOAD = "replay_upload"
     RECORD_DELETE = "record_delete"
     REPORT = "report"
+    SOCIAL = "social"
 
 
 @dataclass(frozen=True)
@@ -121,6 +123,7 @@ RULES: dict[Site, SiteRule] = {
     Site.REPLAY_UPLOAD: SiteRule(text=lambda loc: loc.unknown_error),
     Site.RECORD_DELETE: SiteRule(text=lambda loc: loc.unknown_error),
     Site.REPORT: SiteRule(),
+    Site.SOCIAL: SiteRule(),
 }
 
 
@@ -139,6 +142,20 @@ CODE_TEXTS: dict[str, tuple[int, Callable[[Loc, Mapping[str, Any]], str]]] = {
         lambda loc, params: loc.report_too_many(int(params.get("limit", 0))),
     ),
     "error.report.explanation_required": (400, lambda loc, _: loc.report_explanation_required),
+    "error.comment.blocked": (403, lambda loc, _: loc.social.errors.comment_blocked),
+    "error.follow.blocked": (403, lambda loc, _: loc.social.errors.follow_blocked),
+    "error.follow.self": (400, lambda loc, _: loc.social.errors.follow_self),
+    "error.follow.limit": (
+        409,
+        lambda loc, params: loc.social.errors.follow_limit(int(params.get("limit", 0))),
+    ),
+    "error.block.self": (400, lambda loc, _: loc.social.errors.block_self),
+    "error.block.limit": (
+        409,
+        lambda loc, params: loc.social.errors.block_limit(int(params.get("limit", 0))),
+    ),
+    "error.collaboration.invite_not_found": (404, lambda loc, _: loc.social.errors.invite_gone),
+    "error.ownership.offer_not_found": (404, lambda loc, _: loc.social.errors.offer_gone),
 }
 
 

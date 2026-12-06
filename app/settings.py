@@ -175,6 +175,7 @@ class ListConstants(_Section):
         items_per_page: Items per page of the static lists, keyed by list name with a default.
         resource_section_size: Items in the resource, playlist and announcement sections.
         level_section_size: Levels in each home level section.
+        user_section_size: Accounts in each Users home and profile section.
         backend_page_size: Items in a full backend page, used to detect more random results.
         replay_section_size: Replays in each home replay section.
         replay_page_size: Replays per replay list page.
@@ -187,6 +188,7 @@ class ListConstants(_Section):
     items_per_page: dict[str, int]
     resource_section_size: int
     level_section_size: int
+    user_section_size: int
     backend_page_size: int
     replay_section_size: int
     replay_page_size: int
@@ -238,6 +240,7 @@ class ModerationConstants(_Section):
 
     Attributes:
         comment_limit: Longest comment text.
+        quote_limit: Characters of the answered comment quoted above a reply.
         notice_limit: Longest moderator notice.
         report_limit: Longest report explanation.
         rerate_limit: Longest rating text in the rerate form.
@@ -246,6 +249,7 @@ class ModerationConstants(_Section):
     """
 
     comment_limit: int
+    quote_limit: int
     notice_limit: int
     report_limit: int
     rerate_limit: int
