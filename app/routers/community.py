@@ -9,6 +9,7 @@ from app.backend.error_text import Site, to_sonolus_error
 from app.context import AppContext
 from app.errors import SonolusError
 from app.items import CommentForms, comment_item
+from app.localization import Loc
 from app.names import MAX_ROW_ID
 from app.routers.common import (
     ReportAction,
@@ -237,6 +238,24 @@ async def community_submit(
     )
 
 
+def commented_chart(item_name: str, comment_id: int, context: AppContext, loc: Loc) -> str:
+    """Check the level and comment a reply or quote names.
+
+    Args:
+        item_name: Level name.
+        comment_id: Comment id.
+        context: App context.
+        loc: Player locale.
+
+    Returns:
+        str: The chart id.
+    """
+    chart = require_chart_id(item_name, context.config.sonolus.chart_prefix, Site.COMMENT_POST, loc)
+    if not 0 < comment_id <= MAX_ROW_ID:
+        raise to_sonolus_error(BackendError(404, "error.comment.not_found"), Site.COMMENT_POST, loc)
+    return chart
+
+
 @item_router.post("/sonolus/levels/{item_name}/community/comments/{comment_id}/submit")
 async def comment_submit(
     item_name: str,
@@ -258,45 +277,40 @@ async def comment_submit(
         Response: Tells the client to refresh or move the comments.
     """
     loc = state.loc
-    session = state.session
-    if not session:
-        raise SonolusError(401, loc.not_logged_in)
     kind = parse_values(body.values).get("type")
     if kind == "show":
         return respond(ServerSubmitItemCommunityCommentActionResponse(key="", hashes=[]))
-    if kind in ("reply", "quote"):
-        chart = require_chart_id(
-            item_name, context.config.sonolus.chart_prefix, Site.COMMENT_POST, loc
-        )
-        if not 0 < comment_id <= MAX_ROW_ID:
-            raise to_sonolus_error(
-                BackendError(404, "error.comment.not_found"), Site.COMMENT_POST, loc
-            )
-        if kind == "reply":
-            reply = parse_form(CommentAction, body.values)
-            await backend(
-                context.backend.post_comment(session, chart, reply.content, comment_id),
-                Site.COMMENT_POST,
-                loc,
-            )
-            return respond(
-                ServerSubmitItemCommunityCommentActionResponse(
-                    key="", hashes=[], shouldUpdateComments=True, shouldNavigateCommentsToPage=0
-                )
-            )
+    if kind == "quote":
+        chart = commented_chart(item_name, comment_id, context, loc)
         found = await backend(
-            context.backend.comment_location(session, chart, comment_id), Site.DETAIL, loc
+            context.backend.comment_location(state.session, chart, comment_id), Site.DETAIL, loc
         )
         if found.comment.reply_to is None:
             raise SonolusError(404, loc.not_found)
         quoted = await backend(
-            context.backend.comment_location(session, chart, found.comment.reply_to.id),
+            context.backend.comment_location(state.session, chart, found.comment.reply_to.id),
             Site.DETAIL,
             loc,
         )
         return respond(
             ServerSubmitItemCommunityCommentActionResponse(
                 key="", hashes=[], shouldNavigateCommentsToPage=quoted.page
+            )
+        )
+    session = state.session
+    if not session:
+        raise SonolusError(401, loc.not_logged_in)
+    if kind == "reply":
+        chart = commented_chart(item_name, comment_id, context, loc)
+        reply = parse_form(CommentAction, body.values)
+        await backend(
+            context.backend.post_comment(session, chart, reply.content, comment_id),
+            Site.COMMENT_POST,
+            loc,
+        )
+        return respond(
+            ServerSubmitItemCommunityCommentActionResponse(
+                key="", hashes=[], shouldUpdateComments=True, shouldNavigateCommentsToPage=0
             )
         )
     form = parse_form(ReportAction, body.values)

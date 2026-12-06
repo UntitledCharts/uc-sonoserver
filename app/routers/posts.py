@@ -13,6 +13,7 @@ from app.backend.models import ChartDetails, Notification
 from app.context import AppContext
 from app.errors import SonolusError
 from app.items import (
+    LevelKit,
     level_kit,
     notification_description,
     notification_post,
@@ -146,6 +147,22 @@ async def answerable(context: AppContext, session: str, notification: Notificati
     except (BackendError, aiohttp.ClientError, TimeoutError):
         return False
     return False
+
+
+async def notification_kit(context: AppContext, state: RequestState) -> LevelKit | None:
+    """Collect the level resources for a notification's chart, None when they can't load.
+
+    Args:
+        context: App context.
+        state: Player configuration.
+
+    Returns:
+        LevelKit | None: The resources.
+    """
+    try:
+        return await level_kit(context, state)
+    except (SonolusError, BackendError, aiohttp.ClientError, TimeoutError):
+        return None
 
 
 def answer_actions() -> list[ServerForm]:
@@ -425,8 +442,7 @@ async def post_details(item_name: str, context: Context, state: State) -> Respon
         )
         if can_answer:
             actions = answer_actions()
-        if chart is not None:
-            kit = await level_kit(context, state)
+        if chart is not None and (kit := await notification_kit(context, state)) is not None:
             sections.append(
                 LevelSection(
                     title="#LEVEL",

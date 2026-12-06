@@ -355,18 +355,17 @@ async def followed_charts(
         tier_filter: Rated Charts filter.
 
     Returns:
-        list[Chart]: The charts, none when logged out.
+        list[Chart]: The charts, none when logged out or the backend fails, so the page still loads.
     """
     if not state.session:
         return []
-    page = await backend(
-        context.backend.list_charts(
+    try:
+        page = await context.backend.list_charts(
             state.session,
             {"following": True, "sort_by": "published_at", "chart_tiers": tier_filter},
-        ),
-        Site.DETAIL,
-        state.loc,
-    )
+        )
+    except (BackendError, aiohttp.ClientError, TimeoutError):
+        return []
     return page.items
 
 
