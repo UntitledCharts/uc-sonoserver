@@ -49,7 +49,7 @@
   "promoted": "昇進",
   "make_public": "公開する",
   "make_public_confirm_finished": "この譜面は未完成でも、作業中の譜面でも、テスト譜面でもないことを確認します。",
-  "make_public_confirm_joke": "これは不可能な譜面でもジョーク譜面でもなく、ちゃんとした公開譜面であることを確認します。",
+  "make_public_confirm_joke": "これは、適切な公開譜面である場合を除き、不可能な譜面やジョーク譜面ではないことを確認します。",
   "make_public_confirm_official": "これは、ゲーム開発者から特別に許可された場合を除き、いかなるリズムゲームの公式譜面でもないことを確認します。",
   "make_public_confirm_jacket": "私がアップロードしたジャケットは、この曲の公式ジャケットであることを確認します。",
   "make_public_confirm_title": "私が使用している曲名は、その曲の正式タイトルであることを確認します。",
