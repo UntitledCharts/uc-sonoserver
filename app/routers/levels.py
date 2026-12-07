@@ -8,11 +8,26 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.backend.client import BackendError, QueryValue
 from app.backend.error_text import Site
-from app.backend.models import ChartDetails, ChartSpotlight, OfficialTag, ServedPromotion
+from app.backend.models import (
+    Chart,
+    ChartDetails,
+    ChartNotificationSettings,
+    ChartSpotlight,
+    OfficialTag,
+    ServedPromotion,
+)
 from app.client_ip import client_ip
 from app.context import AppContext
 from app.errors import SonolusError
-from app.items import LevelKit, known_tags, level_kit, notice_block, rating_text, uwu_levels
+from app.items import (
+    LevelKit,
+    account_label,
+    known_tags,
+    level_kit,
+    notice_block,
+    rating_text,
+    uwu_levels,
+)
 from app.localization import Loc
 from app.names import promoted_name
 from app.rated import RATED, SPOTLIGHT_TIER, STAFF_PICK_TIER, parse_rated, rated_names, tiers_query
@@ -23,6 +38,7 @@ from app.routers.common import (
     check_page,
     invalid_page,
     parse_form,
+    parse_values,
     reason_values,
     report_form,
     report_reasons,
@@ -77,6 +93,13 @@ LEADERBOARD_TYPES = (
     ("perfect", "PERFECT"),
 )
 VISIBILITY_ICONS = {"PUBLIC": "globe", "PRIVATE": "lock", "UNLISTED": "unlock"}
+CHART_TEMPLATES = (
+    "chart_comment",
+    "comment_reply",
+    "collaboration_accepted",
+    "collaboration_permissions",
+)
+VIEWER_TEMPLATES = ("comment_reply",)
 
 
 class LevelAction(BaseModel):
@@ -122,20 +145,60 @@ class LevelAction(BaseModel):
     explanation: str | None = None
 
 
-def with_custom_tags(details: ChartDetails, loc: Loc) -> str | None:
-    """Append a chart's custom tags to its description; they never show as level tags.
+def level_description(details: ChartDetails, loc: Loc) -> str | None:
+    """Append a chart's custom tags and credited collaborators to its description.
+
+    Custom tags never show as level tags.
 
     Args:
         details: The chart.
         loc: Player locale.
 
     Returns:
-        str | None: The description, None when there is neither a description nor custom tags.
+        str | None: The description, None when there is nothing to show.
     """
-    if not details.custom_tags:
-        return details.description
-    line = f"{loc.custom_tags}: {', '.join(details.custom_tags)}"
-    return f"{details.description}\n\n{line}" if details.description else line
+    lines: list[str] = []
+    if details.custom_tags:
+        lines.append(f"{loc.custom_tags}: {', '.join(details.custom_tags)}")
+    if details.credited:
+        names = ", ".join(account_label(account) for account in details.credited)
+        lines.append(loc.social.collaborators(names))
+    parts = [details.description] if details.description else []
+    if lines:
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts) or None
+
+
+def notifications_form(
+    details: ChartDetails, settings: ChartNotificationSettings, loc: Loc
+) -> ServerForm:
+    """Build the per-chart notification toggles, filled in from the saved settings.
+
+    Args:
+        details: The chart with the viewer's permissions.
+        settings: Which notifications the viewer gets about the chart.
+        loc: Player locale.
+
+    Returns:
+        ServerForm: The form; only the owner and collaborators get more than replies.
+    """
+    viewer = details.viewer
+    member = viewer.is_owner or bool(viewer.chart_permissions)
+    return ServerForm(
+        type="notifications",
+        title="#NOTIFICATION",
+        icon="bell",
+        description=loc.social.chart_notifications_desc,
+        requireConfirmation=False,
+        options=[
+            toggle_option(
+                template,
+                loc.social.chart_notification(template),
+                settings.notifications.get(template, True),
+            )
+            for template in (CHART_TEMPLATES if member else VIEWER_TEMPLATES)
+        ],
+    )
 
 
 async def served_promotion(
@@ -248,6 +311,7 @@ def search_options(
     if state.session:
         options.append(toggle_option("liked_by", search.ONLY_LEVELS_I_LIKED, False))
         options.append(toggle_option("commented_on", search.ONLY_LEVELS_I_COMMENTED_ON, False))
+        options.append(toggle_option("following", search.ONLY_FOLLOWING, False))
     options += [
         slider_option("min_likes", search.MIN_LIKES, 0, 0, limits.max_count),
         slider_option("max_likes", search.MAX_LIKES, limits.max_count, 0, limits.max_count),
@@ -280,9 +344,34 @@ def search_options(
     return options
 
 
+async def followed_charts(
+    context: AppContext, state: RequestState, tier_filter: str | None
+) -> list[Chart]:
+    """Read the newest charts by accounts the player follows.
+
+    Args:
+        context: App context.
+        state: Player configuration.
+        tier_filter: Rated Charts filter.
+
+    Returns:
+        list[Chart]: The charts, none when logged out or the backend fails, so the page still loads.
+    """
+    if not state.session:
+        return []
+    try:
+        page = await context.backend.list_charts(
+            state.session,
+            {"following": True, "sort_by": "published_at", "chart_tiers": tier_filter},
+        )
+    except (BackendError, aiohttp.ClientError, TimeoutError):
+        return []
+    return page.items
+
+
 @router.get("/sonolus/levels/info")
 async def levels_info(context: Context, state: State, request: Request) -> Response:
-    """Return the level home page with promoted, staff pick, newest, random and popular levels.
+    """Return the level home page with promoted, staff pick, followed, newest, random and popular levels.
 
     Args:
         context: App context.
@@ -298,26 +387,36 @@ async def levels_info(context: Context, state: State, request: Request) -> Respo
     tier_filter = tiers_query(state.rated)
     # one chart of the other kind for some variety: a rated one while unrated ones show
     rated_pick = 0 in state.rated
-    random_charts, newest, picks, popular, promotion, tags = await asyncio.gather(
-        backend(client.random_charts(session, tier_filter), Site.DETAIL, loc),
-        backend(
-            client.list_charts(session, {"sort_by": "published_at", "chart_tiers": tier_filter}),
-            Site.DETAIL,
-            loc,
+    charts, (following, promotion, tags) = await asyncio.gather(
+        asyncio.gather(
+            backend(client.random_charts(session, tier_filter), Site.DETAIL, loc),
+            backend(
+                client.list_charts(
+                    session, {"sort_by": "published_at", "chart_tiers": tier_filter}
+                ),
+                Site.DETAIL,
+                loc,
+            ),
+            backend(
+                client.random_charts(session, tiers_query(RATED if rated_pick else frozenset({0}))),
+                Site.DETAIL,
+                loc,
+            ),
+            backend(
+                client.list_charts(
+                    session, {"sort_by": "decaying_likes", "chart_tiers": tier_filter}
+                ),
+                Site.DETAIL,
+                loc,
+            ),
         ),
-        backend(
-            client.random_charts(session, tiers_query(RATED if rated_pick else frozenset({0}))),
-            Site.DETAIL,
-            loc,
+        asyncio.gather(
+            followed_charts(context, state, tier_filter),
+            served_promotion(context, state, request),
+            known_tags(context),
         ),
-        backend(
-            client.list_charts(session, {"sort_by": "decaying_likes", "chart_tiers": tier_filter}),
-            Site.DETAIL,
-            loc,
-        ),
-        served_promotion(context, state, request),
-        known_tags(context),
     )
+    random_charts, newest, picks, popular = charts
     kit = await level_kit(context, state)
     size = context.constants.lists.level_section_size
     prefix = context.config.sonolus.chart_prefix
@@ -331,14 +430,34 @@ async def levels_info(context: Context, state: State, request: Request) -> Respo
                 items=[promoted_item(kit, promotion, prefix, state)],
             )
         )
-    sections += [
+    advanced = ServerForm(
+        type="advanced",
+        title=loc.search.ADVANCED_SEARCH,
+        requireConfirmation=False,
+        options=search_options(state, context.constants, tags),
+    )
+    sections.append(
         LevelSection(
             title=loc.random_rated_chart if rated_pick else loc.random_unrated_chart,
             icon="trophy",
             description=state.owo(loc.staff_pick_desc if rated_pick else loc.random_unrated_desc),
             itemType="level",
             items=uwu_levels([kit.level(picks[0])] if picks else [], state),
-        ),
+        )
+    )
+    if following:
+        sections.append(
+            LevelSection(
+                title="#FOLLOWING",
+                icon="star",
+                description=state.owo(loc.social.following_desc),
+                itemType="level",
+                items=uwu_levels([kit.level(chart) for chart in following[:size]], state),
+                search=advanced,
+                searchValues="type=advanced&following=1",
+            )
+        )
+    sections += [
         LevelSection(
             title="#NEWEST",
             icon="level",
@@ -370,14 +489,7 @@ async def levels_info(context: Context, state: State, request: Request) -> Respo
                     options=[],
                 )
             ],
-            searches=[
-                ServerForm(
-                    type="advanced",
-                    title=loc.search.ADVANCED_SEARCH,
-                    requireConfirmation=False,
-                    options=search_options(state, context.constants, tags),
-                )
-            ],
+            searches=[advanced],
             sections=sections,
             banner=await context.banner.get(),
         )
@@ -402,6 +514,7 @@ async def levels_list(
     max_comments: int | None = None,
     liked_by: bool = False,
     commented_on: bool = False,
+    following: bool = False,
     title_includes: str | None = None,
     description_includes: str | None = None,
     author_includes: str | None = None,
@@ -430,6 +543,7 @@ async def levels_list(
         max_comments: Most comments.
         liked_by: Only levels the player liked, ignored without a session.
         commented_on: Only levels the player commented on, ignored without a session.
+        following: Only levels by accounts the player follows, ignored without a session.
         title_includes: Title substring.
         description_includes: Description substring.
         author_includes: Author substring.
@@ -471,6 +585,7 @@ async def levels_list(
             "max_comments": max_comments,
             "liked_by": True if liked_by and state.session else None,
             "commented_on": True if commented_on and state.session else None,
+            "following": True if following and state.session else None,
             "title_includes": title_includes,
             "description_includes": description_includes,
             "author_includes": author_includes,
@@ -574,6 +689,7 @@ def level_actions(
     constants: Constants,
     reasons: list[str] | None = None,
     spotlight: ChartSpotlight | None = None,
+    notifications: ChartNotificationSettings | None = None,
 ) -> list[ServerForm]:
     """Build the actions the viewer may use on a level.
 
@@ -583,6 +699,8 @@ def level_actions(
         constants: Tunables.
         reasons: Chart report reasons, None to leave the report action out.
         spotlight: The chart's Spotlight nominations, None when the viewer can't nominate.
+        notifications: The viewer's notification settings for the chart, None to leave the
+            Notifications action out.
 
     Returns:
         list[ServerForm]: The actions.
@@ -808,6 +926,8 @@ def level_actions(
                     options=[confirm],
                 )
             )
+    if notifications is not None:
+        actions.append(notifications_form(details, notifications, loc))
     if (
         state.session
         and reasons
@@ -869,10 +989,13 @@ async def level_details(item_name: str, context: Context, state: State) -> Respo
         details = await backend(context.backend.chart(state.session, chart), Site.DETAIL, loc)
     kit = await level_kit(context, state)
     reasons = await report_reasons(context) if state.session else None
-    spotlight = (
-        await _spotlight(context, state.session, details.id)
-        if state.session and details.viewer.staff("chart.tier")
-        else None
+    spotlight, notifications = (
+        await asyncio.gather(
+            _spotlight(context, state.session, details),
+            _notification_settings(context, state.session, details.id),
+        )
+        if state.session
+        else (None, None)
     )
     item = uwu_levels([kit.level(details, context="level")], state)[0]
     leaderboards = [
@@ -882,9 +1005,14 @@ async def level_details(item_name: str, context: Context, state: State) -> Respo
     return respond(
         ServerItemDetails[LevelItem](
             item=item,
-            description=with_custom_tags(details, loc),
+            description=level_description(details, loc),
             actions=level_actions(
-                details, state, context.constants, reasons.chart if reasons else None, spotlight
+                details,
+                state,
+                context.constants,
+                reasons.chart if reasons else None,
+                spotlight,
+                notifications,
             ),
             hasCommunity=True,
             leaderboards=leaderboards,
@@ -893,10 +1021,35 @@ async def level_details(item_name: str, context: Context, state: State) -> Respo
     )
 
 
-async def _spotlight(context: AppContext, session: str, chart_id: str) -> ChartSpotlight | None:
-    """Read a chart's Spotlight nominations, None when they can't be read.
+async def _spotlight(
+    context: AppContext, session: str, details: ChartDetails
+) -> ChartSpotlight | None:
+    """Read a chart's Spotlight nominations, None when they can't be read or nominated.
 
     The level still opens without them, just without the Spotlight actions.
+
+    Args:
+        context: App context.
+        session: Player session.
+        details: The chart with the viewer's permissions.
+
+    Returns:
+        ChartSpotlight | None: The nominations.
+    """
+    if not details.viewer.staff("chart.tier"):
+        return None
+    try:
+        return await context.backend.chart_spotlight(session, details.id)
+    except (BackendError, aiohttp.ClientError, TimeoutError):
+        return None
+
+
+async def _notification_settings(
+    context: AppContext, session: str, chart_id: str
+) -> ChartNotificationSettings | None:
+    """Read which notifications the player gets about a chart, None when they can't be read.
+
+    The level still opens without them, just without the Notifications action.
 
     Args:
         context: App context.
@@ -904,10 +1057,10 @@ async def _spotlight(context: AppContext, session: str, chart_id: str) -> ChartS
         chart_id: Chart id.
 
     Returns:
-        ChartSpotlight | None: The nominations.
+        ChartNotificationSettings | None: The settings.
     """
     try:
-        return await context.backend.chart_spotlight(session, chart_id)
+        return await context.backend.chart_notifications(session, chart_id)
     except (BackendError, aiohttp.ClientError, TimeoutError):
         return None
 
@@ -1010,7 +1163,7 @@ async def _change_visibility(
 async def level_submit(
     item_name: str, context: Context, state: State, body: ServerSubmitItemActionRequest
 ) -> Response:
-    """Run a level action: like, delete, restore, visibility, rerate, staff pick, Spotlight or report.
+    """Run a level action such as like, visibility, rerate, Spotlight, notifications or report.
 
     Args:
         item_name: Level name.
@@ -1109,6 +1262,23 @@ async def level_submit(
             chart = require_chart_id(item_name, prefix, Site.SPOTLIGHT, loc)
             tier = SPOTLIGHT_TIER if form.type == "spotlight_force" else STAFF_PICK_TIER
             await backend(client.set_chart_tier(session, chart, tier), Site.SPOTLIGHT, loc)
+            return respond(ServerSubmitItemActionResponse(key="", hashes=[], shouldUpdateItem=True))
+        case "notifications":
+            chart = require_chart_id(item_name, prefix, Site.SOCIAL, loc)
+            values = parse_values(body.values)
+            await backend(
+                client.set_chart_notifications(
+                    session,
+                    chart,
+                    {
+                        template: values[template] == "1"
+                        for template in CHART_TEMPLATES
+                        if template in values
+                    },
+                ),
+                Site.SOCIAL,
+                loc,
+            )
             return respond(ServerSubmitItemActionResponse(key="", hashes=[], shouldUpdateItem=True))
         case "report":
             chart = require_chart_id(item_name, prefix, Site.REPORT, loc)

@@ -316,6 +316,42 @@ class SearchTexts(_Group):
         return self._get("FILTERS").format(page=f"{page:,}", pageCount=f"{max_page:,}")
 
     @property
+    def ONLY_FOLLOWING(self) -> str:
+        """The ``ONLY_FOLLOWING`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("ONLY_FOLLOWING")
+
+    @property
+    def OWNERSHIP(self) -> str:
+        """The ``OWNERSHIP`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("OWNERSHIP")
+
+    @property
+    def OWNERSHIP_MINE(self) -> str:
+        """The ``OWNERSHIP_MINE`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("OWNERSHIP_MINE")
+
+    @property
+    def OWNERSHIP_SHARED(self) -> str:
+        """The ``OWNERSHIP_SHARED`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("OWNERSHIP_SHARED")
+
+    @property
     def VISIBILITY(self) -> str:
         """The ``VISIBILITY`` text.
 
@@ -801,6 +837,159 @@ class NotificationTemplateTexts(_Group):
         """
         return self._part("collaboration_invite", "expires").replace("{1}", left)
 
+    def collaboration_accepted(self, chart: str, collaborator: str) -> str:
+        """The ``collaboration_accepted.body`` text with its placeholders filled.
+
+        Args:
+            chart: Chart title.
+            collaborator: New collaborator as ``username#handle``.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("collaboration_accepted", "body").format(
+            chart=chart, collaborator=collaborator
+        )
+
+    def collaboration_permissions(self, chart: str, permissions: str) -> str:
+        """The ``collaboration_permissions.body`` text with its placeholders filled.
+
+        Args:
+            chart: Chart title.
+            permissions: Granted permissions, one ``- name`` line each.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("collaboration_permissions", "body").format(
+            chart=chart, permissions=permissions
+        )
+
+    def collaboration_permission(self, permission: str) -> str:
+        """The name of a collaborator permission from ``collaboration_permissions.permissions``.
+
+        Args:
+            permission: Permission key from the backend.
+
+        Returns:
+            str: The localized name, the key itself when no locale names it.
+        """
+        names = _Group(
+            self._data, self._default, (*self._path, "collaboration_permissions", "permissions")
+        )
+        try:
+            return names._get(permission)
+        except KeyError:
+            return permission
+
+    def collaboration_removed(self, chart: str) -> str:
+        """The ``collaboration_removed.body`` text with its placeholder filled.
+
+        Args:
+            chart: Chart title.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("collaboration_removed", "body").format(chart=chart)
+
+    def ownership_offer(self, chart: str, owner: str) -> str:
+        """The ``ownership_offer.body`` text with its placeholders filled.
+
+        Args:
+            chart: Chart title.
+            owner: Offering owner as ``username#handle``.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("ownership_offer", "body").format(chart=chart, owner=owner)
+
+    def ownership_offer_expires(self, left: str) -> str:
+        """The ``ownership_offer.expires`` text with its placeholder filled.
+
+        Args:
+            left: Time left until the offer expires, like ``7d``.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("ownership_offer", "expires").replace("{1}", left)
+
+    def ownership_accepted(self, chart: str, owner: str) -> str:
+        """The ``ownership_accepted.body`` text with its placeholders filled.
+
+        Args:
+            chart: Chart title.
+            owner: New owner as ``username#handle``.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("ownership_accepted", "body").format(chart=chart, owner=owner)
+
+    def grouped(self, template: str, actors: str, more: int, chart: str) -> str:
+        """The body of a grouped template, naming the newest people and counting the rest.
+
+        Args:
+            template: ``chart_comment``, ``comment_reply`` or ``new_follower``.
+            actors: Newest people, comma-separated.
+            more: People left unnamed.
+            chart: Chart title, ignored by templates without one.
+
+        Returns:
+            str: The localized text.
+        """
+        part = "body" if more == 0 else "body_one_more" if more == 1 else "body_more"
+        return self._part(template, part).format(actors=actors, more=more, chart=chart)
+
+    def latest(self, template: str, comment: str) -> str:
+        """The ``latest`` text of a comment template with the newest comment filled in.
+
+        Args:
+            template: ``chart_comment`` or ``comment_reply``.
+            comment: Newest comment text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part(template, "latest").format(comment=comment)
+
+    def followed_published(self, chart: str, owner: str) -> str:
+        """The ``followed_published.body`` text with its placeholders filled.
+
+        Args:
+            chart: Chart title.
+            owner: Chart owner as ``username#handle``.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("followed_published", "body").format(chart=chart, owner=owner)
+
+    def followed_scheduled(self, chart: str, owner: str) -> str:
+        """The ``followed_scheduled.body`` text with its placeholders filled.
+
+        Args:
+            chart: Chart title.
+            owner: Chart owner as ``username#handle``.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("followed_scheduled", "body").format(chart=chart, owner=owner)
+
+    def followed_scheduled_when(self, left: str) -> str:
+        """The ``followed_scheduled.when`` text with its placeholder filled.
+
+        Args:
+            left: Time left until the chart is published, like ``2d``.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._part("followed_scheduled", "when").replace("{1}", left)
+
     def report(self, template: str, target: str, chart: str, resource: str) -> str:
         """The body of a report template for what was reported, with its placeholders filled.
 
@@ -936,6 +1125,293 @@ class NotificationTexts(_Group):
         return self._get("none_past")
 
 
+class SocialErrorTexts(_Group):
+    """Texts of the ``social.errors`` group.
+
+    Attributes:
+        _data: Whole mapping of the locale.
+        _default: Whole English mapping used as the fallback.
+        _path: Keys leading to this group.
+    """
+
+    @property
+    def comment_blocked(self) -> str:
+        """The ``comment_blocked`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("comment_blocked")
+
+    @property
+    def follow_blocked(self) -> str:
+        """The ``follow_blocked`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("follow_blocked")
+
+    @property
+    def follow_self(self) -> str:
+        """The ``follow_self`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("follow_self")
+
+    @property
+    def block_self(self) -> str:
+        """The ``block_self`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("block_self")
+
+    @property
+    def invite_gone(self) -> str:
+        """The ``invite_gone`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("invite_gone")
+
+    @property
+    def offer_gone(self) -> str:
+        """The ``offer_gone`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("offer_gone")
+
+    def follow_limit(self, limit: int) -> str:
+        """The ``follow_limit`` text with its placeholder filled.
+
+        Args:
+            limit: Most accounts one may follow.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("follow_limit").format(limit=limit)
+
+    @property
+    def not_following(self) -> str:
+        """The ``not_following`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("not_following")
+
+    def block_limit(self, limit: int) -> str:
+        """The ``block_limit`` text with its placeholder filled.
+
+        Args:
+            limit: Most accounts one may block.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("block_limit").format(limit=limit)
+
+
+class SocialTexts(_Group):
+    """Texts of the ``social`` group: follows, blocks, replies and collaboration.
+
+    Attributes:
+        _data: Whole mapping of the locale.
+        _default: Whole English mapping used as the fallback.
+        _path: Keys leading to this group.
+        errors: Error texts of social actions.
+    """
+
+    def __init__(
+        self, data: dict[str, Any], default: dict[str, Any], path: tuple[str, ...]
+    ) -> None:
+        """Create the group view and its error texts.
+
+        Args:
+            data: Whole mapping of the locale.
+            default: Whole English mapping used as the fallback.
+            path: Keys leading from the root mapping to this group.
+        """
+        super().__init__(data, default, path)
+        self.errors = SocialErrorTexts(data, default, (*path, "errors"))
+
+    @property
+    def FOLLOWERS(self) -> str:
+        """The ``FOLLOWERS`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("FOLLOWERS")
+
+    @property
+    def BLOCKED(self) -> str:
+        """The ``BLOCKED`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("BLOCKED")
+
+    @property
+    def block(self) -> str:
+        """The ``block`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("block")
+
+    @property
+    def unblock(self) -> str:
+        """The ``unblock`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("unblock")
+
+    @property
+    def block_desc(self) -> str:
+        """The ``block_desc`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("block_desc")
+
+    @property
+    def blocked_comment(self) -> str:
+        """The ``blocked_comment`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("blocked_comment")
+
+    @property
+    def quote_deleted(self) -> str:
+        """The ``quote_deleted`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("quote_deleted")
+
+    @property
+    def quote_blocked(self) -> str:
+        """The ``quote_blocked`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("quote_blocked")
+
+    @property
+    def go_to_quote(self) -> str:
+        """The ``go_to_quote`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("go_to_quote")
+
+    @property
+    def following_desc(self) -> str:
+        """The ``following_desc`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("following_desc")
+
+    @property
+    def shared(self) -> str:
+        """The ``shared`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("shared")
+
+    @property
+    def chart_notifications_desc(self) -> str:
+        """The ``chart_notifications_desc`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("chart_notifications_desc")
+
+    def follow_counts(self, followers: int, following: int) -> str:
+        """The ``follow_counts`` text with its placeholders filled.
+
+        Args:
+            followers: Accounts following the profile.
+            following: Accounts the profile follows.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("follow_counts").format(followers=followers, following=following)
+
+    def subscribe_desc(self, name: str) -> str:
+        """The ``subscribe_desc`` text with its placeholder filled.
+
+        Args:
+            name: Account name.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("subscribe_desc").format(name=name)
+
+    def unsubscribe_desc(self, name: str) -> str:
+        """The ``unsubscribe_desc`` text with its placeholder filled.
+
+        Args:
+            name: Account name.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("unsubscribe_desc").format(name=name)
+
+    def collaborators(self, names: str) -> str:
+        """The ``collaborators`` text with its placeholder filled.
+
+        Args:
+            names: Credited collaborators, comma-separated.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("collaborators").format(names=names)
+
+    def chart_notification(self, template: str) -> str:
+        """The name of a per-chart notification toggle from ``chart_notifications``.
+
+        Args:
+            template: Notification template key.
+
+        Returns:
+            str: The localized name, the key itself when no locale names it.
+        """
+        names = _Group(self._data, self._default, (*self._path, "chart_notifications"))
+        try:
+            return names._get(template)
+        except KeyError:
+            return template
+
+
 class Loc(_Group):
     """Every text of one locale, falling back to English per key.
 
@@ -948,6 +1424,7 @@ class Loc(_Group):
         background: Background texts.
         notification: Notification texts.
         leaderboards: Leaderboard texts.
+        social: Follow, block, reply and collaboration texts.
     """
 
     def __init__(self, data: dict[str, Any], default: dict[str, Any]) -> None:
@@ -963,6 +1440,7 @@ class Loc(_Group):
         self.background = BackgroundTexts(data, default, ("background",))
         self.notification = NotificationTexts(data, default, ("notification",))
         self.leaderboards = LeaderboardTexts(data, default, ("leaderboard",))
+        self.social = SocialTexts(data, default, ("social",))
 
     @property
     def data(self) -> dict[str, Any]:

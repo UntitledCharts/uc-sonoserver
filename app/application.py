@@ -54,6 +54,7 @@ ROUTERS = (
     posts.router,
     replays.router,
     repository.router,
+    users.router,
     community.item_router,
     levels.item_router,
     leaderboards.item_router,

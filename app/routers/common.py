@@ -38,6 +38,7 @@ from app.sonolus_core import (
     ServerToggleOption,
     SkinItem,
     SonolusModel,
+    UserItem,
 )
 from app.state import RequestState
 
@@ -58,6 +59,7 @@ PlaylistSection = ServerItemSectionTyped[Literal["playlist"], PlaylistItem]
 PostSection = ServerItemSectionTyped[Literal["post"], PostItem]
 ReplaySection = ServerItemSectionTyped[Literal["replay"], ReplayItem]
 SkinSection = ServerItemSectionTyped[Literal["skin"], SkinItem]
+UserSection = ServerItemSectionTyped[Literal["user"], UserItem]
 
 
 class ReportAction(BaseModel):

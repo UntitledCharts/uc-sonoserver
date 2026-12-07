@@ -18,7 +18,8 @@ lists:
     default: 10
     engines: 10
   resource_section_size: 5  # items in the skin/background/effect/particle/engine, playlist and announcement sections
-  level_section_size: 3  # levels in each Newest/Random/Popular home section
+  level_section_size: 3  # levels in each Newest/Random/Popular/Following home section
+  user_section_size: 5  # accounts in each Users home and profile section
   backend_page_size: 10  # charts in a full backend page; a full random page means there are more
   replay_section_size: 3  # replays in each Random/Newest home section
   replay_page_size: 10  # replays per replay list page
@@ -40,6 +41,7 @@ search:
 
 moderation:
   comment_limit: 1500  # characters per comment
+  quote_limit: 100  # characters of the answered comment quoted above a reply
   notice_limit: 1000  # longest moderator notice
   report_limit: 1000  # longest report explanation, the backend's report_explanation limit
   rerate_limit: 9  # characters in the rerate field, like -999.123

@@ -26,6 +26,7 @@ FIELDS = (
     "artists_includes",
     "sort_order",
     "level_status",
+    "ownership",
     "keywords",
 )
 SORT_BY_VALUES = [
@@ -39,6 +40,7 @@ SORT_BY_VALUES = [
 ]
 SORT_ORDER_VALUES = ["desc", "asc"]
 LEVEL_STATUSES = ["ALL", "PUBLIC_MINE", "UNLISTED", "PRIVATE"]
+OWNERSHIPS = ["all", "mine", "shared"]
 TEXT_FIELDS = (
     "title_includes",
     "description_includes",
@@ -193,6 +195,9 @@ def parse_filter(encoded: str, plain: bool = False) -> Filter:
     level_status = values.get("level_status")
     if level_status is not None and level_status not in LEVEL_STATUSES:
         raise _bad_request("Invalid level_status.")
+    ownership = values.get("ownership")
+    if ownership is not None and ownership not in OWNERSHIPS:
+        raise _bad_request("Invalid ownership.")
     parsed: Filter = {
         "sort_by": sort_by,
         "page": page,
@@ -209,6 +214,7 @@ def parse_filter(encoded: str, plain: bool = False) -> Filter:
         "commented_on": commented_on,
         "sort_order": sort_order,
         "level_status": level_status,
+        "ownership": ownership,
     }
     for name in TEXT_FIELDS:
         parsed[name] = values.get(name)

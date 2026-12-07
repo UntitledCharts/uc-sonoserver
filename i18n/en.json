@@ -167,6 +167,10 @@
         "SORT_ORDER": "Sort Order",
         "DESCENDING": "Descending",
         "ASCENDING": "Ascending",
+        "ONLY_FOLLOWING": "Only Levels by Accounts I Follow",
+        "OWNERSHIP": "Ownership",
+        "OWNERSHIP_MINE": "Mine",
+        "OWNERSHIP_SHARED": "Shared with Me",
         "VISIBILITY": "Visibility",
         "VISIBILITY_ALL": "All",
         "VISIBILITY_PUBLIC": "Public",
@@ -196,8 +200,8 @@
         "UPLOADED": "User Uploaded Background"
     },
     "playlist": {
-        "UPLOADED": "Your Uploaded Charts",
-        "UPLOADEDSUB": "View all your uploaded charts."
+        "UPLOADED": "Your Charts",
+        "UPLOADEDSUB": "View your charts and charts shared with you."
     },
     "notification": {
         "NOTIFICATION": "Notifications",
@@ -258,7 +262,7 @@
             },
             "collaboration_invite": {
                 "title": "Collaboration Invite",
-                "body": "{inviter} invited you to collaborate on \"{chart}\". You can accept or decline the invite on the website.",
+                "body": "{inviter} invited you to collaborate on \"{chart}\". You can accept or decline the invite here or on the website.",
                 "expires": "This invite expires in {1}."
             },
             "report_sent": {
@@ -282,10 +286,103 @@
                 "replay": "Staff reviewed your report on a replay on \"{chart}\" and has taken action. Thanks for reporting it!",
                 "resource": "Staff reviewed your report on \"{resource}\" and has taken action. Thanks for reporting it!"
             },
+            "collaboration_accepted": {
+                "title": "Invite Accepted",
+                "body": "{collaborator} accepted your invite to collaborate on \"{chart}\"."
+            },
+            "collaboration_permissions": {
+                "title": "Permissions Changed",
+                "body": "Your collaborator permissions on \"{chart}\" changed. You can now:\n{permissions}",
+                "permissions": {
+                    "read": "View the chart",
+                    "edit.files": "Edit files",
+                    "edit.metadata": "Edit details",
+                    "visibility": "Change visibility",
+                    "credit": "Be credited",
+                    "manage": "Manage collaborators"
+                }
+            },
+            "collaboration_removed": {
+                "title": "Removed from Chart",
+                "body": "You are no longer a collaborator on \"{chart}\"."
+            },
+            "ownership_offer": {
+                "title": "Ownership Offer",
+                "body": "{owner} offered you ownership of \"{chart}\". You can accept or decline the offer here or on the website.",
+                "expires": "This offer expires in {1}."
+            },
+            "ownership_accepted": {
+                "title": "Ownership Transferred",
+                "body": "{owner} accepted your offer and now owns \"{chart}\"."
+            },
+            "chart_comment": {
+                "title": "New Comment",
+                "body": "{actors} commented on \"{chart}\".",
+                "body_more": "{actors} and {more} others commented on \"{chart}\".",
+                "body_one_more": "{actors} and 1 other commented on \"{chart}\".",
+                "latest": "Latest comment:\n\n{comment}"
+            },
+            "comment_reply": {
+                "title": "New Reply",
+                "body": "{actors} replied to your comment on \"{chart}\".",
+                "body_more": "{actors} and {more} others replied to your comment on \"{chart}\".",
+                "body_one_more": "{actors} and 1 other replied to your comment on \"{chart}\".",
+                "latest": "Latest reply:\n\n{comment}"
+            },
+            "new_follower": {
+                "title": "New Follower",
+                "body": "{actors} followed you.",
+                "body_more": "{actors} and {more} others followed you.",
+                "body_one_more": "{actors} and 1 other followed you."
+            },
+            "followed_published": {
+                "title": "New Chart",
+                "body": "{owner} published a new chart: \"{chart}\"."
+            },
+            "followed_scheduled": {
+                "title": "Upcoming Chart",
+                "body": "{owner} scheduled a new chart: \"{chart}\".",
+                "when": "It will be published in {1}."
+            },
             "unknown": {
                 "title": "Notification",
                 "body": "This notification can't be shown in game yet. Please check it on the website."
             }
+        }
+    },
+    "social": {
+        "FOLLOWERS": "Followers",
+        "BLOCKED": "Blocked Users",
+        "follow_counts": "Followers: {followers}\nFollowing: {following}",
+        "subscribe_desc": "Get a notification when {name} publishes a new chart.",
+        "unsubscribe_desc": "Stop getting notifications when {name} publishes a new chart.",
+        "block": "Block User",
+        "unblock": "Unblock User",
+        "block_desc": "You won't see their charts, and they can't comment on your charts or reply to your comments. Their comments will be hidden from you.",
+        "blocked_comment": "Comment from a user you blocked.",
+        "quote_deleted": "Deleted comment",
+        "quote_blocked": "Comment from a user you blocked",
+        "go_to_quote": "Go to Original Comment",
+        "following_desc": "New charts from accounts you follow.",
+        "collaborators": "Collaborators: {names}",
+        "shared": "Shared",
+        "chart_notifications_desc": "Choose which notifications you get about this chart.",
+        "chart_notifications": {
+            "chart_comment": "New Comments",
+            "comment_reply": "Replies to My Comments",
+            "collaboration_accepted": "Accepted Collaboration Invites",
+            "collaboration_permissions": "Collaborator Permission Changes"
+        },
+        "errors": {
+            "comment_blocked": "You can't comment on this user's charts or reply to their comments because they blocked you.",
+            "follow_blocked": "You can't follow this user.",
+            "follow_self": "You can't follow yourself.",
+            "follow_limit": "You can follow up to {limit} accounts.",
+            "not_following": "You're not following this user.",
+            "block_self": "You can't block yourself.",
+            "block_limit": "You can block up to {limit} accounts.",
+            "invite_gone": "This invite has expired or was already answered.",
+            "offer_gone": "This offer has expired or was already answered."
         }
     }
 }

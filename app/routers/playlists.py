@@ -26,6 +26,7 @@ from app.routers.common import (
 )
 from app.settings import Constants
 from app.sonolus_core import (
+    LevelItem,
     PlaylistItem,
     ServerForm,
     ServerItemDetails,
@@ -33,6 +34,7 @@ from app.sonolus_core import (
     ServerOption,
     ServerSubmitItemActionRequest,
     ServerSubmitItemActionResponse,
+    Tag,
 )
 from app.state import Context, RequestState, State
 
@@ -126,6 +128,16 @@ def filter_options(
                 ("PUBLIC_MINE", search.VISIBILITY_PUBLIC),
                 ("UNLISTED", search.VISIBILITY_UNLISTED),
                 ("PRIVATE", search.VISIBILITY_PRIVATE),
+            ],
+        ),
+        select_option(
+            "ownership",
+            search.OWNERSHIP,
+            params["ownership"] or "all",
+            [
+                ("all", "#ALL"),
+                ("mine", search.OWNERSHIP_MINE),
+                ("shared", search.OWNERSHIP_SHARED),
             ],
         ),
         multi_option(
@@ -249,7 +261,7 @@ def filter_options(
 def search_query(
     params: Filter, page: int, configured: frozenset[int]
 ) -> list[tuple[str, QueryValue]]:
-    """Build the backend search of the player's own charts.
+    """Build the backend search of the player's own and shared charts.
 
     Args:
         params: Filters.
@@ -266,6 +278,7 @@ def search_query(
         "min_rating": params["min_rating"],
         "max_rating": params["max_rating"],
         "status": params["level_status"] or "ALL",
+        "ownership": params["ownership"],
         "min_likes": params["min_likes"],
         "max_likes": params["max_likes"],
         "min_comments": params["min_comments"],
@@ -286,7 +299,9 @@ def search_query(
 
 @item_router.get("/sonolus/playlists/{item_name}")
 async def playlist_details(item_name: str, context: Context, state: State) -> Response:
-    """Return the player's uploaded charts filtered by the filters encoded in the name.
+    """Return the player's own and shared charts filtered by the filters encoded in the name.
+
+    Charts shared with the player are tagged as shared.
 
     Args:
         item_name: ``uploaded`` or ``uploaded_<base64url filters>``.
@@ -308,16 +323,23 @@ async def playlist_details(item_name: str, context: Context, state: State) -> Re
     params = parse_filter(encoded)
     page = params["page"] or 1
     check_page(page, context.constants.lists.max_page)
-    result, tags = await asyncio.gather(
+    result, tags, me = await asyncio.gather(
         backend(
             context.backend.list_charts(state.session, search_query(params, page, state.rated)),
             Site.DETAIL,
             loc,
         ),
         known_tags(context),
+        backend(context.backend.me(state.session), Site.DETAIL, loc),
     )
     kit = await level_kit(context, state)
-    levels = [kit.level(chart) for chart in result.items]
+    shared = Tag(title=loc.social.shared, icon="user")
+    levels: list[LevelItem] = []
+    for chart in result.items:
+        level = kit.level(chart)
+        if chart.owner.id != me.account.id:
+            level = level.model_copy(update={"tags": [shared, *level.tags]})
+        levels.append(level)
     page_count = result.page_count
     full_page = len(result.items) == context.constants.lists.backend_page_size
     if params["sort_by"] == "random" and page_count != 0 and full_page:

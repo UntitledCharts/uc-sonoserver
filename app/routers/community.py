@@ -8,7 +8,8 @@ from app.backend.client import BackendError
 from app.backend.error_text import Site, to_sonolus_error
 from app.context import AppContext
 from app.errors import SonolusError
-from app.items import comment_item
+from app.items import CommentForms, comment_item
+from app.localization import Loc
 from app.names import MAX_ROW_ID
 from app.routers.common import (
     ReportAction,
@@ -16,6 +17,7 @@ from app.routers.common import (
     check_page,
     invalid_page,
     parse_form,
+    parse_values,
     reason_values,
     report_form,
     report_reasons,
@@ -50,6 +52,60 @@ class CommentAction(BaseModel):
 
     type: str
     content: str
+
+
+def comment_form(
+    context: AppContext, kind: str, title: str, icon: str, name: str, placeholder: str
+) -> ServerForm:
+    """Build a form with one required comment text area.
+
+    Args:
+        context: App context.
+        kind: Form type.
+        title: Form title.
+        icon: Form icon.
+        name: Text area name.
+        placeholder: Text area placeholder.
+
+    Returns:
+        ServerForm: The form.
+    """
+    return ServerForm(
+        type=kind,
+        title=title,
+        icon=icon,
+        requireConfirmation=False,
+        options=[
+            text_area_option(
+                "content",
+                name,
+                placeholder,
+                context.constants.moderation.comment_limit,
+                required=True,
+            )
+        ],
+    )
+
+
+async def comment_forms(context: AppContext, state: RequestState) -> CommentForms:
+    """Build the forms offered on each comment.
+
+    Args:
+        context: App context.
+        state: Player configuration.
+
+    Returns:
+        CommentForms: The forms.
+    """
+    return CommentForms(
+        report=await comment_report_form(context, state),
+        reply=(
+            comment_form(context, "reply", "#REPLY", "reply", "#REPLY", "#REPLY_PLACEHOLDER")
+            if state.session
+            else None
+        ),
+        quote_limit=context.constants.moderation.quote_limit,
+    )
 
 
 async def comment_report_form(context: AppContext, state: RequestState) -> ServerForm | None:
@@ -89,34 +145,22 @@ async def community_info(item_name: str, context: Context, state: State) -> Resp
     """
     loc = state.loc
     chart = require_chart_id(item_name, context.config.sonolus.chart_prefix, Site.DETAIL, loc)
-    page, report = await asyncio.gather(
+    page, forms = await asyncio.gather(
         backend(context.backend.comments(state.session, chart, 0), Site.DETAIL, loc),
-        comment_report_form(context, state),
+        comment_forms(context, state),
     )
     actions: list[ServerForm] = []
     if state.session:
         actions.append(
-            ServerForm(
-                type="comment",
-                title="#COMMENT",
-                icon="comment",
-                requireConfirmation=False,
-                options=[
-                    text_area_option(
-                        "content",
-                        "#COMMENT",
-                        "#COMMENT_PLACEHOLDER",
-                        context.constants.moderation.comment_limit,
-                        required=True,
-                    )
-                ],
+            comment_form(
+                context, "comment", "#COMMENT", "comment", "#COMMENT", "#COMMENT_PLACEHOLDER"
             )
         )
     return respond(
         ServerItemCommunityInfo(
             actions=actions,
             topComments=[
-                comment_item(comment, state, page.can_moderate, report) for comment in page.items
+                comment_item(comment, state, page.can_moderate, forms) for comment in page.items
             ],
         )
     )
@@ -143,9 +187,9 @@ async def comments_list(
     loc = state.loc
     check_page(page, context.constants.lists.max_page)
     chart = require_chart_id(item_name, context.config.sonolus.chart_prefix, Site.DETAIL, loc)
-    result, report = await asyncio.gather(
+    result, forms = await asyncio.gather(
         backend(context.backend.comments(state.session, chart, page), Site.DETAIL, loc),
-        comment_report_form(context, state),
+        comment_forms(context, state),
     )
     if page > result.page_count:
         raise invalid_page(loc, page, result.page_count)
@@ -153,8 +197,7 @@ async def comments_list(
         ServerItemCommunityCommentList(
             pageCount=result.page_count,
             comments=[
-                comment_item(comment, state, result.can_moderate, report)
-                for comment in result.items
+                comment_item(comment, state, result.can_moderate, forms) for comment in result.items
             ],
         )
     )
@@ -195,6 +238,24 @@ async def community_submit(
     )
 
 
+def commented_chart(item_name: str, comment_id: int, context: AppContext, loc: Loc) -> str:
+    """Check the level and comment a reply or quote names.
+
+    Args:
+        item_name: Level name.
+        comment_id: Comment id.
+        context: App context.
+        loc: Player locale.
+
+    Returns:
+        str: The chart id.
+    """
+    chart = require_chart_id(item_name, context.config.sonolus.chart_prefix, Site.COMMENT_POST, loc)
+    if not 0 < comment_id <= MAX_ROW_ID:
+        raise to_sonolus_error(BackendError(404, "error.comment.not_found"), Site.COMMENT_POST, loc)
+    return chart
+
+
 @item_router.post("/sonolus/levels/{item_name}/community/comments/{comment_id}/submit")
 async def comment_submit(
     item_name: str,
@@ -203,7 +264,7 @@ async def comment_submit(
     state: State,
     body: ServerSubmitItemCommunityCommentActionRequest,
 ) -> Response:
-    """Delete or report a comment.
+    """Reply to, delete or report a comment, or jump to the comment it answers.
 
     Args:
         item_name: Level name.
@@ -213,13 +274,46 @@ async def comment_submit(
         body: Submitted form values.
 
     Returns:
-        Response: Tells the client to refresh the comments after a delete.
+        Response: Tells the client to refresh or move the comments.
     """
     loc = state.loc
-    form = parse_form(ReportAction, body.values)
+    kind = parse_values(body.values).get("type")
+    if kind == "show":
+        return respond(ServerSubmitItemCommunityCommentActionResponse(key="", hashes=[]))
+    if kind == "quote":
+        chart = commented_chart(item_name, comment_id, context, loc)
+        found = await backend(
+            context.backend.comment_location(state.session, chart, comment_id), Site.DETAIL, loc
+        )
+        if found.comment.reply_to is None:
+            raise SonolusError(404, loc.not_found)
+        quoted = await backend(
+            context.backend.comment_location(state.session, chart, found.comment.reply_to.id),
+            Site.DETAIL,
+            loc,
+        )
+        return respond(
+            ServerSubmitItemCommunityCommentActionResponse(
+                key="", hashes=[], shouldNavigateCommentsToPage=quoted.page
+            )
+        )
     session = state.session
     if not session:
         raise SonolusError(401, loc.not_logged_in)
+    if kind == "reply":
+        chart = commented_chart(item_name, comment_id, context, loc)
+        reply = parse_form(CommentAction, body.values)
+        await backend(
+            context.backend.post_comment(session, chart, reply.content, comment_id),
+            Site.COMMENT_POST,
+            loc,
+        )
+        return respond(
+            ServerSubmitItemCommunityCommentActionResponse(
+                key="", hashes=[], shouldUpdateComments=True, shouldNavigateCommentsToPage=0
+            )
+        )
+    form = parse_form(ReportAction, body.values)
     if form.type == "report":
         chart = require_chart_id(item_name, context.config.sonolus.chart_prefix, Site.REPORT, loc)
         if not 0 < comment_id <= MAX_ROW_ID:

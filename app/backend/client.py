@@ -11,8 +11,11 @@ from yarl import URL
 from app.backend.models import (
     Chart,
     ChartDetails,
+    ChartNotificationSettings,
     ChartSpotlight,
+    CommentLocation,
     CommentPage,
+    FollowEntry,
     GlobalRecord,
     LeaderboardPage,
     Me,
@@ -21,6 +24,8 @@ from app.backend.models import (
     NotificationPage,
     OfficialTag,
     Page,
+    PendingInvite,
+    PendingOffer,
     Profile,
     PromotionServe,
     RecordDetails,
@@ -28,6 +33,7 @@ from app.backend.models import (
     ReportReasons,
     Resource,
     SiteAssets,
+    TaggedAccount,
 )
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
@@ -42,6 +48,10 @@ RESOURCE_LIST = TypeAdapter(list[Resource])
 RESOURCE_PAGE = TypeAdapter(Page[Resource])
 RESOURCES_CACHE_SECONDS = 300.0
 GLOBAL_RECORD_LIST = TypeAdapter(list[GlobalRecord])
+FOLLOW_PAGE = TypeAdapter(Page[FollowEntry])
+ACCOUNT_LIST = TypeAdapter(list[TaggedAccount])
+INVITE_LIST = TypeAdapter(list[PendingInvite])
+OFFER_LIST = TypeAdapter(list[PendingOffer])
 
 SONOSERVER_KEY_HEADER = "X-SonoServer-Key"
 VIEWER_IP_HEADER = "X-Viewer-IP"
@@ -593,19 +603,76 @@ class BackendClient:
         )
         return CommentPage.model_validate_json(body)
 
-    async def post_comment(self, session: str | None, chart_id: str, content: str) -> None:
-        """Post a comment.
+    async def post_comment(
+        self, session: str | None, chart_id: str, content: str, reply_to: int | None = None
+    ) -> None:
+        """Post a comment, or a reply to another comment on the same chart.
 
         Args:
             session: Player session.
             chart_id: Validated chart id.
             content: Comment text.
+            reply_to: Comment it answers, None for a plain comment.
         """
         await self._request(
             "POST",
             f"/v1/charts/{segment(chart_id)}/comments",
             session=session,
-            json_body={"content": content},
+            json_body={"content": content, "reply_to": reply_to},
+        )
+
+    async def comment_location(
+        self, session: str | None, chart_id: str, comment_id: int
+    ) -> CommentLocation:
+        """Find a comment and the page of the chart's comments it's on.
+
+        Args:
+            session: Player session.
+            chart_id: Validated chart id.
+            comment_id: Comment id.
+
+        Returns:
+            CommentLocation: The comment and its page.
+        """
+        body = await self._request(
+            "GET",
+            f"/v1/charts/{segment(chart_id)}/comments/{segment(comment_id)}",
+            session=session,
+        )
+        return CommentLocation.model_validate_json(body)
+
+    async def chart_notifications(
+        self, session: str | None, chart_id: str
+    ) -> ChartNotificationSettings:
+        """Return which notifications about a chart the player gets.
+
+        Args:
+            session: Player session.
+            chart_id: Validated chart id.
+
+        Returns:
+            ChartNotificationSettings: Template to whether it's sent for this chart.
+        """
+        body = await self._request(
+            "GET", f"/v1/charts/{segment(chart_id)}/notification-settings", session=session
+        )
+        return ChartNotificationSettings.model_validate_json(body)
+
+    async def set_chart_notifications(
+        self, session: str | None, chart_id: str, notifications: dict[str, bool]
+    ) -> None:
+        """Mute or unmute notifications about a chart.
+
+        Args:
+            session: Player session.
+            chart_id: Validated chart id.
+            notifications: Template to whether it's sent for this chart.
+        """
+        await self._request(
+            "PATCH",
+            f"/v1/charts/{segment(chart_id)}/notification-settings",
+            session=session,
+            json_body={"notifications": notifications},
         )
 
     async def delete_comment(self, session: str | None, chart_id: str, comment_id: int) -> None:
@@ -766,17 +833,192 @@ class BackendClient:
         )
         return Notification.model_validate_json(body)
 
-    async def profile(self, account_id: str) -> Profile:
-        """Return a public profile.
+    async def profile(self, session: str | None, account_id: str) -> Profile:
+        """Return a public profile with the player's follow and block state.
 
         Args:
+            session: Player session.
             account_id: Account id.
 
         Returns:
             Profile: The profile.
         """
-        body = await self._request("GET", f"/v1/accounts/{segment(account_id)}")
+        body = await self._request("GET", f"/v1/accounts/{segment(account_id)}", session=session)
         return Profile.model_validate_json(body)
+
+    async def follow(self, session: str | None, account_id: str, notify: bool) -> None:
+        """Follow an account.
+
+        Args:
+            session: Player session.
+            account_id: Account id.
+            notify: Whether to hear about its new charts.
+        """
+        await self._request(
+            "PUT",
+            f"/v1/accounts/{segment(account_id)}/follow",
+            session=session,
+            json_body={"notify": notify},
+        )
+
+    async def set_follow_notify(self, session: str | None, account_id: str, notify: bool) -> None:
+        """Change whether a followed account's new charts are announced, never following it.
+
+        Args:
+            session: Player session.
+            account_id: Account id.
+            notify: Whether to hear about its new charts.
+        """
+        await self._request(
+            "PATCH",
+            f"/v1/accounts/{segment(account_id)}/follow",
+            session=session,
+            json_body={"notify": notify},
+        )
+
+    async def unfollow(self, session: str | None, account_id: str) -> None:
+        """Stop following an account.
+
+        Args:
+            session: Player session.
+            account_id: Account id.
+        """
+        await self._request("DELETE", f"/v1/accounts/{segment(account_id)}/follow", session=session)
+
+    async def block(self, session: str | None, account_id: str) -> None:
+        """Block an account.
+
+        Args:
+            session: Player session.
+            account_id: Account id.
+        """
+        await self._request("PUT", f"/v1/accounts/{segment(account_id)}/block", session=session)
+
+    async def unblock(self, session: str | None, account_id: str) -> None:
+        """Unblock an account.
+
+        Args:
+            session: Player session.
+            account_id: Account id.
+        """
+        await self._request("DELETE", f"/v1/accounts/{segment(account_id)}/block", session=session)
+
+    async def followers(self, session: str | None, account_id: str, page: int) -> Page[FollowEntry]:
+        """List an account's followers, newest first.
+
+        Args:
+            session: Player session.
+            account_id: Account id.
+            page: Zero-based page.
+
+        Returns:
+            Page[FollowEntry]: The page.
+        """
+        body = await self._request(
+            "GET",
+            f"/v1/accounts/{segment(account_id)}/followers",
+            session=session,
+            query={"page": page} if page else None,
+        )
+        return FOLLOW_PAGE.validate_json(body)
+
+    async def following(self, session: str | None, account_id: str, page: int) -> Page[FollowEntry]:
+        """List the accounts an account follows, newest first.
+
+        Args:
+            session: Player session.
+            account_id: Account id.
+            page: Zero-based page.
+
+        Returns:
+            Page[FollowEntry]: The page.
+        """
+        body = await self._request(
+            "GET",
+            f"/v1/accounts/{segment(account_id)}/following",
+            session=session,
+            query={"page": page} if page else None,
+        )
+        return FOLLOW_PAGE.validate_json(body)
+
+    async def blocks(self, session: str | None, page: int) -> Page[FollowEntry]:
+        """List the accounts the player blocked, newest first.
+
+        Args:
+            session: Player session.
+            page: Zero-based page.
+
+        Returns:
+            Page[FollowEntry]: The page.
+        """
+        body = await self._request(
+            "GET", "/v1/me/blocks", session=session, query={"page": page} if page else None
+        )
+        return FOLLOW_PAGE.validate_json(body)
+
+    async def follow_suggestions(self, session: str | None) -> list[TaggedAccount]:
+        """Suggest accounts the player could follow.
+
+        Args:
+            session: Player session.
+
+        Returns:
+            list[TaggedAccount]: The accounts, best first.
+        """
+        body = await self._request("GET", "/v1/me/follow-suggestions", session=session)
+        return ACCOUNT_LIST.validate_json(body)
+
+    async def pending_invites(self, session: str | None) -> list[PendingInvite]:
+        """List the collaboration invites the player hasn't answered yet.
+
+        Args:
+            session: Player session.
+
+        Returns:
+            list[PendingInvite]: The invites.
+        """
+        body = await self._request("GET", "/v1/me/collaboration-invites", session=session)
+        return INVITE_LIST.validate_json(body)
+
+    async def pending_offers(self, session: str | None) -> list[PendingOffer]:
+        """List the ownership offers the player hasn't answered yet.
+
+        Args:
+            session: Player session.
+
+        Returns:
+            list[PendingOffer]: The offers.
+        """
+        body = await self._request("GET", "/v1/me/ownership-offers", session=session)
+        return OFFER_LIST.validate_json(body)
+
+    async def answer_invite(self, session: str | None, invite_id: str, accept: bool) -> None:
+        """Accept or decline an invite to collaborate on a chart.
+
+        Args:
+            session: Player session.
+            invite_id: Invite id.
+            accept: Accept rather than decline.
+        """
+        await self._request(
+            "POST",
+            f"/v1/me/collaboration-invites/{segment(invite_id)}/{'accept' if accept else 'decline'}",
+            session=session,
+        )
+
+    async def answer_offer(self, session: str | None, chart_id: str, accept: bool) -> None:
+        """Accept or decline an offer to take over a chart.
+
+        Args:
+            session: Player session.
+            chart_id: Validated chart id.
+            accept: Accept rather than decline.
+        """
+        await self._request(
+            "POST",
+            f"/v1/me/ownership-offers/{segment(chart_id)}/{'accept' if accept else 'decline'}",
+            session=session,
+        )
 
     async def ban(self, session: str | None, account_id: str, delete: bool) -> None:
         """Ban an account.
