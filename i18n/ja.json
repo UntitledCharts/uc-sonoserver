@@ -322,27 +322,53 @@
         "permissions": {
           "read": "譜面を見る",
           "edit.files": "ファイルを編集する",
-          "edit.metadata": "詳細を編集"
+          "edit.metadata": "詳細を編集",
+          "visibility": "表示を変更する",
+          "credit": "クレジットされる",
+          "manage": "共同作業者を管理する"
         }
       },
       "collaboration_removed": {
-        "title": "譜面から削除されました"
+        "title": "譜面から削除されました",
+        "body": "あなたは「{chart}」の共同作業者ではなくなりました。"
       },
       "ownership_offer": {
+        "title": "所有権のオファー",
+        "body": "{owner} があなたに「{chart}」の所有権を申し出ました。この申し出は、こちらまたはウェブサイト上で承諾または拒否できます。",
+        "expires": "このオファーは{1}で終了します。"
       },
       "ownership_accepted": {
+        "title": "所有権が移転しました",
+        "body": "{owner} があなたの申し出を受け入れ、現在「{chart}」を所有しています。"
       },
       "chart_comment": {
+        "title": "新しいコメント",
+        "body": "{actors}が「{chart}」にコメントしました。",
+        "body_more": "{actors}と{more}人が「{chart}」にコメントしました。",
+        "body_one_more": "{actors}とその他1名が「{chart}」にコメントしました。",
         "latest": "最新のコメント：\n\n{comment}"
       },
       "comment_reply": {
+        "title": "新しい返信",
+        "body": "{actors}さんが「{chart}」に関するあなたのコメントに返信しました。",
+        "body_more": "{actors} と {more} 人が「{chart}」に関するあなたのコメントに返信しました。",
+        "body_one_more": "{actors} と他 1 名が「{chart}」に関するあなたのコメントに返信しました。",
         "latest": "最新の返信：\n\n{comment}"
       },
       "new_follower": {
+        "title": "新しいフォロワー",
+        "body": "{俳優}があなたをフォローしました。",
+        "body_more": "{actors}と{more}人があなたをフォローしました。",
+        "body_one_more": "{actors}とその他1名があなたをフォローしました。"
       },
       "followed_published": {
+        "title": "新しいチャート",
+        "body": "{owner} が新しいチャート「{chart}」を公開しました。"
       },
       "followed_scheduled": {
+        "title": "今後のチャート",
+        "body": "{owner} が新しいチャート「{chart}」をスケジュールしました。",
+        "when": "{1}に掲載される予定です。"
       },
       "unknown": {
         "title": "通知",
@@ -351,11 +377,38 @@
     }
   },
   "social": {
+    "FOLLOWERS": "フォロワー",
+    "BLOCKED": "ブロックされたユーザー",
+    "follow_counts": "フォロワー数：{followers}\nフォロー中数：{following}",
+    "subscribe_desc": "{name}が新しいチャートを公開した際に通知を受け取る。",
+    "unsubscribe_desc": "{name}が新しいチャートを公開した際の通知を停止します。",
+    "block": "ユーザーをブロックする",
+    "unblock": "ユーザーのブロックを解除する",
     "block_desc": "相手の譜面は表示されず、相手もあなたの譜面にコメントしたり、あなたのコメントに返信したりすることはできません。相手のコメントはあなたには表示されません。",
+    "blocked_comment": "あなたがブロックしたユーザーからのコメントです。",
+    "quote_deleted": "削除されたコメント",
+    "quote_blocked": "ブロックしたユーザーからのコメント",
+    "go_to_quote": "元のコメントへ",
+    "following_desc": "フォローしているアカウントからの新しいチャート。",
     "collaborators": "協力者：{names}",
+    "shared": "共有",
+    "chart_notifications_desc": "このグラフに関する通知の種類を選択してください。",
     "chart_notifications": {
+      "chart_comment": "新しいコメント",
+      "comment_reply": "私のコメントへの返信",
+      "collaboration_accepted": "承認されたコラボレーション招待",
+      "collaboration_permissions": "共同作業者の権限変更"
     },
     "errors": {
+      "comment_blocked": "このユーザーはあなたをブロックしているため、このユーザーのチャートにコメントしたり、コメントに返信したりすることはできません。",
+      "follow_blocked": "このユーザーをフォローすることはできません。",
+      "follow_self": "自分自身についていくことはできない。",
+      "follow_limit": "フォローできるアカウント数は最大{limit}件です。",
+      "not_following": "あなたはこのユーザーをフォローしていません。",
+      "block_self": "自分自身をブロックすることはできません。",
+      "block_limit": "最大{limit}個のアカウントをブロックできます。",
+      "invite_gone": "この招待は期限切れか、既に回答済みです。",
+      "offer_gone": "このオファーは期限切れか、既に回答済みです。"
     }
   }
 }
