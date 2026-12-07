@@ -362,12 +362,12 @@
         "body_one_more": "{actors}とその他1名があなたをフォローしました。"
       },
       "followed_published": {
-        "title": "新しいチャート",
-        "body": "{owner} が新しいチャート「{chart}」を公開しました。"
+        "title": "新しい譜面",
+        "body": "{owner} が新しい譜面「{chart}」を公開しました。"
       },
       "followed_scheduled": {
-        "title": "今後のチャート",
-        "body": "{owner} が新しいチャート「{chart}」をスケジュールしました。",
+        "title": "今後の譜面",
+        "body": "{owner} が新しい譜面「{chart}」をスケジュールしました。",
         "when": "{1}に掲載される予定です。"
       },
       "unknown": {
@@ -380,8 +380,8 @@
     "FOLLOWERS": "フォロワー",
     "BLOCKED": "ブロックされたユーザー",
     "follow_counts": "フォロワー数：{followers}\nフォロー中数：{following}",
-    "subscribe_desc": "{name}が新しいチャートを公開した際に通知を受け取る。",
-    "unsubscribe_desc": "{name}が新しいチャートを公開した際の通知を停止します。",
+    "subscribe_desc": "{name}が新しい譜面を公開した際に通知を受け取る。",
+    "unsubscribe_desc": "{name}が新しい譜面を公開した際の通知を停止します。",
     "block": "ユーザーをブロックする",
     "unblock": "ユーザーのブロックを解除する",
     "block_desc": "相手の譜面は表示されず、相手もあなたの譜面にコメントしたり、あなたのコメントに返信したりすることはできません。相手のコメントはあなたには表示されません。",
@@ -400,9 +400,9 @@
       "collaboration_permissions": "共同作業者の権限変更"
     },
     "errors": {
-      "comment_blocked": "このユーザーはあなたをブロックしているため、このユーザーのチャートにコメントしたり、コメントに返信したりすることはできません。",
+      "comment_blocked": "このユーザーはあなたをブロックしているため、このユーザーの譜面にコメントしたりコメントに返信したりすることはできません。",
       "follow_blocked": "このユーザーをフォローすることはできません。",
-      "follow_self": "自分自身についていくことはできない。",
+      "follow_self": "自分自身にフォローすることはできません。",
       "follow_limit": "フォローできるアカウント数は最大{limit}件です。",
       "not_following": "あなたはこのユーザーをフォローしていません。",
       "block_self": "自分自身をブロックすることはできません。",
