@@ -357,7 +357,7 @@
       },
       "new_follower": {
         "title": "新しいフォロワー",
-        "body": "{俳優}があなたをフォローしました。",
+        "body": "{actors}があなたをフォローしました。",
         "body_more": "{actors}と{more}人があなたをフォローしました。",
         "body_one_more": "{actors}とその他1名があなたをフォローしました。"
       },
