@@ -20,41 +20,134 @@
   "not_admin_or_owner": "あなたは管理者またはオーナーではありません。",
   "mod_powers": [
     "違反コメントを削除する",
-    "staff pickを見直す",
-    "違反譜面の表示を変更する"
+    "スタッフのおすすめ譜面をチェック！",
+    "ルール違反譜面の表示設定を変更する"
   ],
   "admin_powers": [
     "違反譜面を削除する"
   ],
-  "staff_pick": "Staff Pick",
-  "staff_pick_desc": "StaffPickは「楽しい」と評価された譜面です。",
-  "staff_pick_notice": "StaffPickは不要です。好評をお願いします。",
+  "staff_pick": "スタッフのおすすめ",
+  "staff_pick_desc": "スタッフのおすすめは、私たちが実際にプレイしてみて、楽しくてプレイしやすいと感じた譜面です！",
+  "rated_charts": "譜面評価",
+  "rated_charts_desc": "リスト表示や検索結果に表示する譜面を選択してください。\n\n注：レベル表示では、常にランダムに別の種類の譜面が1つ表示されます。「評価なし」にチェックが入っている場合は評価なしの譜面が、チェックが入っていない場合は評価済みの譜面が表示されます。",
+  "rated_unrated": "評価なし",
+  "spotlight": "スポットライト",
+  "random_rated_chart": "ランダム評価譜面",
+  "random_unrated_chart": "ランダム未評価譜面",
+  "random_unrated_desc": "評価なしの譜面はランダムに表示されます。これは、「評価なし」をオフにしているためです。",
+  "staff_pick_notice": "追加を懇願する必要はありません。自動的に追加されます。せいぜい、レビューを依頼する程度です。",
   "staff_pick_confirm": "譜面が楽しいものであり正確に評価、プレイ可能であることを確認してください。",
-  "staff_pick_add": "StaffPick追加",
-  "staff_pick_remove": "StaffPick削除",
+  "staff_pick_add": "スタッフのおすすめを追加",
+  "staff_pick_remove": "スタッフのおすすめを削除",
+  "spotlight_nominate": "スポットライトに推薦する（{count}/{needed}）",
+  "spotlight_withdraw": "スポットの推薦を取り下げる（{count}/{needed}）",
+  "spotlight_removal_nominate": "スポットライトから外すことを推薦する（{count}/{needed}）",
+  "spotlight_removal_withdraw": "スポットライトから外す推薦を取り下げる（{count}/{needed}）",
+  "spotlight_force": "すぐにスポットライトにする",
+  "spotlight_force_revoke": "すぐにスポットライトを外す",
   "undelete": "削除を取り消す",
   "promoted": "昇進",
   "make_public": "公開する",
+  "make_public_confirm_finished": "この譜面は未完成でも、作業中の譜面でも、テスト譜面でもないことを確認します。",
+  "make_public_confirm_joke": "これは、適切な公開譜面である場合を除き、不可能な譜面やジョーク譜面ではないことを確認します。",
+  "make_public_confirm_official": "これは、ゲーム開発者から特別に許可された場合を除き、いかなるリズムゲームの公式譜面でもないことを確認します。",
   "make_public_confirm_jacket": "私がアップロードしたジャケットは、この曲の公式ジャケットであることを確認します。",
   "make_public_confirm_title": "私が使用している曲名は、その曲の正式タイトルであることを確認します。",
   "make_public_confirm_bpm": "私は譜面に適切なBPMを使用していることを確認します。",
   "make_public_confirm_desc": "この基準を満たさない公開譜面は削除します。",
   "make_public_confirm_bpm_desc": "この基準を満たしていない公開譜面は削除します。\n\nBPMについてご不明な点がある場合は、Discordサーバーでサポートを受けられます。",
   "make_public_confirm_required": "この譜面を公開する前に、すべての要件をご確認ください。これらの基準を満たしていない公開譜面は削除いたします。",
+  "make_public_preview_required": "この譜面を公開する前に、ウェブサイトにプレビュー画像をアップロードしてください。",
+  "make_public_force": "プレビューなしで公開する（スタッフ向け）",
+  "make_public_chart_too_short": "譜面の中身が{seconds}秒分しかありません。譜面は少なくとも{min_seconds}秒以上にする必要があります。",
+  "make_public_confirm_tags": "曲のタイトルにタグや問題のある部分が含まれていないことを確認してください。タグとカスタムタグ機能を使用してください。",
+  "make_public_confirm_notice": "モデレーターからの通知があります。内容をご確認いただき、必要に応じて修正してください。",
+  "notice_option": "譜面製作者に関するお知らせ",
+  "notice_not_public": "譜面を公開に変更する際には、通知を書かないでください。",
+  "notice_option_desc": "任意。譜面作成者は、譜面を再度公開する前に内容を確認する必要があります。",
+  "notice_option_placeholder": "お知らせを書く…",
+  "make_public_difficulty_required": "この譜面を公開する前に、ウェブサイト上で難易度を選択してください。",
+  "custom_tags": "カスタムタグ",
+  "tags": {
+    "multi_finger": {
+      "name": "多指推奨"
+    },
+    "fingers_3": {
+      "name": "3本指"
+    },
+    "fingers_4": {
+      "name": "4本指"
+    },
+    "fingers_5": {
+      "name": "5本指"
+    },
+    "fingers_6_plus": {
+      "name": "6本以上の指"
+    },
+    "showcase": {
+      "name": "公開譜面"
+    },
+    "stamina": {
+      "name": "スタミナ譜面"
+    },
+    "long": {
+      "name": "ロング譜面"
+    },
+    "short": {
+      "name": "ショート譜面"
+    },
+    "dynamic_stages": {
+      "name": "ダイナミックステージ"
+    }
+  },
   "ban": "ユーザーをBAN",
   "unban": "ユーザーBANを解除",
   "ban_confirm": "このユーザーがルール違反をしていることを必ず確認してください。誤送信の場合、あなたのサーバーアクセス権が失われます。",
   "ban_delete": "譜面を削除",
   "ban_delete_desc": "また、彼らがアップロードしたすべての譜面と、すべてのファイルを削除してください。これは元に戻せません。",
+  "report_desc": "報告内容が正確であることをご確認ください。不適切な報告はアカウント停止につながる可能性があります。",
+  "report_reason_placeholder": "理由を選択してください",
+  "report_explanation": "説明",
+  "report_explanation_placeholder": "問題点を説明してください。",
+  "report_explanation_desc": "補足説明や注釈（任意）。",
+  "report_replay_explanation_desc": "このリプレイのどこが問題なのか説明してください。",
+  "report_explanation_required": "このリプレイのどこが問題なのか説明してください。",
+  "report_too_many": "既に{limit}件の未解決の報告があります。スタッフが確認するまでしばらくお待ちください。緊急の場合は、Discordでチケットを作成してください。",
+  "report_reasons": {
+    "chart": {
+      "inappropriate": "不適切なコンテンツ",
+      "stolen": "盗用された譜面（説明欄に原本を記載してください）",
+      "official": "公式譜面を含む、または公式譜面である",
+      "incomplete": "未完成/作業中/テスト譜面",
+      "wrong_bpm": "BPMが間違っています",
+      "wrong_info": "メタデータが間違っている",
+      "missing_tag": "タグが不足している（説明欄に記載してください）"
+    },
+    "comment": {
+      "harassment": "嫌がらせ",
+      "hate": "ヘイトスピーチ／中傷",
+      "spam": "スパム/広告",
+      "inappropriate": "不適切なコンテンツ"
+    },
+    "resource": {
+      "inappropriate": "不適切なコンテンツ",
+      "stolen": "盗難品（説明欄に原本を添付してください）",
+      "broken": "壊れた"
+    }
+  },
   "sponsored": "広告",
   "sponsored_hide": "Patreonのサポートで広告が消せます。",
   "on": "オン",
   "off": "オフ",
+  "other": "その他",
+  "resources_community": "コミュニティ",
   "find_in_playlists": "アップロードした譜面はプレイリストから見れます。",
   "time_ago": "{time_ago}前",
   "time_ago_not_published": "{time_ago} 前 (未公開)",
   "notifications_plural": "新着通知： {num} 件\nサーバーに入るには、これらすべてお読みください。",
   "notifications_singular": "新着通知： {num} 件\nサーバーに入るには、これらすべてお読みください。",
+  "unread_notifications_plural": "未読の通知が{num}件あります。",
+  "unread_notifications_singular": "未読の通知が{num}件あります。",
   "uwu": "UwU >.<",
   "uwu_desc": "メニューをUwUifyにする（英語/トルコ語のみ）",
   "slightly": "少し",
@@ -84,7 +177,10 @@
     "MAX_LIKES": "最大好評価数",
     "MIN_COMMENTS": "最低コメント数",
     "MAX_COMMENTS": "最大コメント数",
+    "MUST_INCLUDE_TAGS": "タグを含める必要があります",
+    "MUST_NOT_INCLUDE_TAGS": "タグは含めないでください",
     "ENTER_TEXT": "テキストを入力",
+    "RATED_CHARTS_DESC": "スタッフ評価に基づいて表示する譜面の種類。設定画面で設定した内容に基づきます。",
     "SORT_BY": "並べ替え",
     "SORT_BY_DESCRIPTION": "オプションで並べ替えます。\n\n降順の場合、タイトルはA-Zで並べ替えられます。",
     "DATE_CREATED": "アップロード日",
@@ -97,6 +193,10 @@
     "SORT_ORDER": "並べ替え順",
     "DESCENDING": "降順",
     "ASCENDING": "昇順",
+    "ONLY_FOLLOWING": "フォローしているアカウントのレベルのみ",
+    "OWNERSHIP": "所有",
+    "OWNERSHIP_MINE": "私の",
+    "OWNERSHIP_SHARED": "私と共有",
     "VISIBILITY": "公開設定",
     "VISIBILITY_ALL": "すべて",
     "VISIBILITY_PUBLIC": "公開",
@@ -126,8 +226,8 @@
     "UPLOADED": "オリジナル"
   },
   "playlist": {
-    "UPLOADED": "アップロードした譜面",
-    "UPLOADEDSUB": "アップロードしたすべての譜面を表示します"
+    "UPLOADED": "あなたの譜面",
+    "UPLOADEDSUB": "あなたの譜面と、共有された譜面をご覧ください。"
   },
   "notification": {
     "NOTIFICATION": "通知",
@@ -138,11 +238,177 @@
     "READ_STATUS": "読む",
     "NOTIFICATION_DESC_UNREAD": "「もっと見る」をクリックすると、過去の通知やお知らせがすべて表示されます。未読の通知がありますので、ご確認ください。",
     "NOTIFICATION_DESC": "「もっと見る」をクリックすると、過去の通知やお知らせがすべて表示されます。現在、未読の通知はありません。",
+    "severity": {
+      "critical": "致命的",
+      "important": "重要",
+      "moderate": "適度",
+      "informational": "情報提供"
+    },
     "templates": {
-      "CHART_VISIBILITY_CHANGED": "\"{chart_name}\"の公開設定が{visibility_status}に更新されました。この変更が必要な理由については、アップロードポリシーをご確認ください。譜面を修正してポリシーに準拠すれば、「公開」に戻すことができます。そうでない場合は、現状のままにしてください。修正しない場合は、削除させていただく場合がございます。",
-      "COMMENT_DELETED": "コメントのポリシーに違反しているため、コメントは削除されました。すべてのコメントがコミュニティガイドラインに準拠していることをご確認ください。\n\n----------------------\nコメント:\n\n{comment_content}",
-      "CHART_DELETED": "\"{chart_name}\"はアップロードルールに違反しているため削除されました。詳細については、譜面アップロードガイドラインをご確認ください。",
-      "LEADERBOARD_SCORE_DELETED": "「{chart_name}」のリーダーボードスコアは、ルール違反のため削除されました。詳細については、ガイドラインをご確認ください。"
+      "account_banned": {
+        "title": "アカウントが停止されました",
+        "body": "あなたのアカウントは、規約に違反したため停止されました。",
+        "deletion": "すべてのコンテンツは非表示にされており、まもなく削除されます。"
+      },
+      "chart_deleted": {
+        "title": "チャートは削除されました",
+        "body": "譜面「{chart}」は削除されました。これは通常、アップロードルールに違反したことが原因です。詳細については、譜面アップロードガイドラインをご確認ください。"
+      },
+      "chart_visibility": {
+        "title": "譜面の表示設定が変更されました",
+        "body": "譜面「{chart}」の公開設定が{status}に更新されました。これは通常、アップロードポリシーに違反したことが原因です。変更が必要になった理由を確認するため、譜面の内容をご確認ください。ポリシーに準拠するように修正すれば、公開設定を元に戻すことができます。"
+      },
+      "comment_deleted": {
+        "title": "コメントは削除されました",
+        "body": "あなたのコメントは削除されました。これは通常、当サイトのコメントポリシーに違反していたためです。",
+        "chart": "コメントは譜面「{chart}」に投稿されました。",
+        "comment": "----------------------\nコメント:\n\n{comment}"
+      },
+      "replay_deleted": {
+        "title": "リーダーボードのスコアは削除されました",
+        "body": "譜面「{chart}」におけるあなたのリーダーボードスコアは削除されました。これは通常、当社のルールに違反したことが原因です。"
+      },
+      "chart_metadata": {
+        "title": "譜面の詳細が変更されました",
+        "body": "スタッフがあなたの譜面「{chart}」の以下の詳細を変更しました：\n{fields}\n\nこれはアップロードポリシー違反による可能性もありますが、軽微な修正である可能性が高いです。",
+        "fields": {
+          "title": "タイトル",
+          "artists": "アーティスト",
+          "charter": "譜面製作者名",
+          "rating": "評価",
+          "difficulty": "難易度",
+          "tags": "タグ",
+          "custom_tags": "カスタムタグ",
+          "description": "説明"
+        }
+      },
+      "staff_pick": {
+        "title": "スタッフのおすすめ",
+        "body": "おめでとうございます！あなたの譜面「{chart}」がスタッフのおすすめに選ばれました。"
+      },
+      "collaboration_invite": {
+        "title": "コラボレーションへの招待",
+        "body": "{inviter} から「{chart}」の共同作業への招待がありました。招待の承諾または辞退は、こちらまたはウェブサイトから行うことができます。",
+        "expires": "この招待は{1}後に期限切れとなります。"
+      },
+      "report_sent": {
+        "title": "レポート送信済み",
+        "chart": "ありがとうございます！譜面「{chart}」に関するレポートは近日中に確認させていただきます。",
+        "comment": "ありがとうございます！「{chart}」に関するコメントのご報告は近日中に確認させていただきます。",
+        "replay": "ありがとうございます！「{chart}」のリプレイに関するご報告は近日中に確認させていただきます。",
+        "resource": "ありがとうございます！「{resource}」に関するレポートは近日中に審査されます。"
+      },
+      "report_dismissed": {
+        "title": "レポートは却下されました",
+        "chart": "スタッフが譜面「{chart}」に関するお客様のご報告を確認しましたが、問題は見つかりませんでした。さらにご質問がある場合は、Discordでチケットを作成してください。",
+        "comment": "スタッフが「{chart}」に関するコメントへのご報告を確認しましたが、問題は見つかりませんでした。さらにご質問がある場合は、Discordでチケットを作成してください。",
+        "replay": "スタッフが「{chart}」のリプレイに関するお客様のご報告を確認しましたが、問題は見つかりませんでした。さらにご質問がある場合は、Discordでチケットを作成してください。",
+        "resource": "スタッフが「{resource}」に関するお客様のご報告を確認しましたが、問題は見つかりませんでした。さらにご質問がある場合は、Discordにてチケットを作成してください。"
+      },
+      "report_resolved": {
+        "title": "レポートは解決済みです",
+        "chart": "スタッフが譜面「{chart}」に関するご報告を確認し、対応いたしました。ご報告いただきありがとうございました！",
+        "comment": "スタッフが「{chart}」に関するコメントについてのご報告を確認し、対応いたしました。ご報告いただきありがとうございました！",
+        "replay": "スタッフが「{chart}」のリプレイに関するご報告を確認し、対応いたしました。ご報告ありがとうございました！",
+        "resource": "スタッフが「{resource}」に関するご報告を確認し、対応いたしました。ご報告いただきありがとうございました！"
+      },
+      "collaboration_accepted": {
+        "title": "招待を受け入れました",
+        "body": "{collaborator} さんが「{chart}」での共同作業への招待を承諾しました。"
+      },
+      "collaboration_permissions": {
+        "title": "権限が変更されました",
+        "body": "「{chart}」に対する共同作業者の権限が変更されました。以下の操作が可能になりました：\n{permissions}",
+        "permissions": {
+          "read": "譜面を見る",
+          "edit.files": "ファイルを編集する",
+          "edit.metadata": "詳細を編集",
+          "visibility": "表示を変更する",
+          "credit": "クレジット",
+          "manage": "共同作業者を管理する"
+        }
+      },
+      "collaboration_removed": {
+        "title": "譜面から削除されました",
+        "body": "あなたは「{chart}」の共同作業者ではなくなりました。"
+      },
+      "ownership_offer": {
+        "title": "所有権のオファー",
+        "body": "{owner} があなたに「{chart}」の所有権を申し出ました。この申し出は、こちらまたはウェブサイト上で承諾または拒否できます。",
+        "expires": "このオファーは{1}で終了します。"
+      },
+      "ownership_accepted": {
+        "title": "所有権が移転しました",
+        "body": "{owner} があなたの申し出を受け入れ、現在「{chart}」を所有しています。"
+      },
+      "chart_comment": {
+        "title": "新しいコメント",
+        "body": "{actors}が「{chart}」にコメントしました。",
+        "body_more": "{actors}と{more}人が「{chart}」にコメントしました。",
+        "body_one_more": "{actors}とその他1名が「{chart}」にコメントしました。",
+        "latest": "最新のコメント：\n\n{comment}"
+      },
+      "comment_reply": {
+        "title": "新しい返信",
+        "body": "{actors}さんが「{chart}」に関するあなたのコメントに返信しました。",
+        "body_more": "{actors} と {more} 人が「{chart}」に関するあなたのコメントに返信しました。",
+        "body_one_more": "{actors} と他 1 名が「{chart}」に関するあなたのコメントに返信しました。",
+        "latest": "最新の返信：\n\n{comment}"
+      },
+      "new_follower": {
+        "title": "新しいフォロワー",
+        "body": "{actors}があなたをフォローしました。",
+        "body_more": "{actors}と{more}人があなたをフォローしました。",
+        "body_one_more": "{actors}とその他1名があなたをフォローしました。"
+      },
+      "followed_published": {
+        "title": "新しい譜面",
+        "body": "{owner} が新しい譜面「{chart}」を公開しました。"
+      },
+      "followed_scheduled": {
+        "title": "今後の譜面",
+        "body": "{owner} が新しい譜面「{chart}」をスケジュールしました。",
+        "when": "{1}に掲載される予定です。"
+      },
+      "unknown": {
+        "title": "通知",
+        "body": "この通知はゲーム内ではまだ表示できません。ウェブサイトでご確認ください。"
+      }
+    }
+  },
+  "social": {
+    "FOLLOWERS": "フォロワー",
+    "BLOCKED": "ブロックされたユーザー",
+    "follow_counts": "フォロワー数：{followers}\nフォロー中数：{following}",
+    "subscribe_desc": "{name}が新しい譜面を公開した際に通知を受け取る。",
+    "unsubscribe_desc": "{name}が新しい譜面を公開した際の通知を停止します。",
+    "block": "ユーザーをブロックする",
+    "unblock": "ユーザーのブロックを解除する",
+    "block_desc": "相手の譜面は表示されず、相手もあなたの譜面にコメントしたり、あなたのコメントに返信したりすることはできません。相手のコメントはあなたには表示されません。",
+    "blocked_comment": "あなたがブロックしたユーザーからのコメントです。",
+    "quote_deleted": "削除されたコメント",
+    "quote_blocked": "ブロックしたユーザーからのコメント",
+    "go_to_quote": "元のコメントへ",
+    "following_desc": "フォローしているアカウントからの新しいチャート。",
+    "collaborators": "協力者：{names}",
+    "shared": "共有",
+    "chart_notifications_desc": "このグラフに関する通知の種類を選択してください。",
+    "chart_notifications": {
+      "chart_comment": "新しいコメント",
+      "comment_reply": "私のコメントへの返信",
+      "collaboration_accepted": "承認されたコラボレーション招待",
+      "collaboration_permissions": "共同作業者の権限変更"
+    },
+    "errors": {
+      "comment_blocked": "このユーザーはあなたをブロックしているため、このユーザーの譜面にコメントしたりコメントに返信したりすることはできません。",
+      "follow_blocked": "このユーザーをフォローすることはできません。",
+      "follow_self": "自分自身にフォローすることはできません。",
+      "follow_limit": "フォローできるアカウント数は最大{limit}件です。",
+      "not_following": "あなたはこのユーザーをフォローしていません。",
+      "block_self": "自分自身をブロックすることはできません。",
+      "block_limit": "最大{limit}個のアカウントをブロックできます。",
+      "invite_gone": "この招待は期限切れか、既に回答済みです。",
+      "offer_gone": "このオファーは期限切れか、既に回答済みです。"
     }
   }
 }
