@@ -847,7 +847,7 @@ class BackendClient:
         return Profile.model_validate_json(body)
 
     async def follow(self, session: str | None, account_id: str, notify: bool) -> None:
-        """Follow an account, or change whether its new charts are announced.
+        """Follow an account.
 
         Args:
             session: Player session.
@@ -856,6 +856,21 @@ class BackendClient:
         """
         await self._request(
             "PUT",
+            f"/v1/accounts/{segment(account_id)}/follow",
+            session=session,
+            json_body={"notify": notify},
+        )
+
+    async def set_follow_notify(self, session: str | None, account_id: str, notify: bool) -> None:
+        """Change whether a followed account's new charts are announced, never following it.
+
+        Args:
+            session: Player session.
+            account_id: Account id.
+            notify: Whether to hear about its new charts.
+        """
+        await self._request(
+            "PATCH",
             f"/v1/accounts/{segment(account_id)}/follow",
             session=session,
             json_body={"notify": notify},

@@ -149,6 +149,7 @@ CODE_TEXTS: dict[str, tuple[int, Callable[[Loc, Mapping[str, Any]], str]]] = {
         409,
         lambda loc, params: loc.social.errors.follow_limit(int(params.get("limit", 0))),
     ),
+    "error.follow.not_following": (404, lambda loc, _: loc.social.errors.not_following),
     "error.block.self": (400, lambda loc, _: loc.social.errors.block_self),
     "error.block.limit": (
         409,

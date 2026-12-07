@@ -446,10 +446,14 @@ async def user_submit(
         raise to_sonolus_error(BackendError(404, "error.account.not_found"), site, loc)
     client = context.backend
     match form.type:
-        case "follow" | "subscribe":
+        case "follow":
             await backend(client.follow(session, user_id, True), Site.SOCIAL, loc)
-        case "unsubscribe":
-            await backend(client.follow(session, user_id, False), Site.SOCIAL, loc)
+        case "subscribe" | "unsubscribe":
+            await backend(
+                client.set_follow_notify(session, user_id, form.type == "subscribe"),
+                Site.SOCIAL,
+                loc,
+            )
         case "unfollow":
             await backend(client.unfollow(session, user_id), Site.SOCIAL, loc)
         case "block":

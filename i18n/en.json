@@ -378,6 +378,7 @@
             "follow_blocked": "You can't follow this user.",
             "follow_self": "You can't follow yourself.",
             "follow_limit": "You can follow up to {limit} accounts.",
+            "not_following": "You're not following this user.",
             "block_self": "You can't block yourself.",
             "block_limit": "You can block up to {limit} accounts.",
             "invite_gone": "This invite has expired or was already answered.",

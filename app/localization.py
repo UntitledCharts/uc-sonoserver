@@ -1199,6 +1199,15 @@ class SocialErrorTexts(_Group):
         """
         return self._get("follow_limit").format(limit=limit)
 
+    @property
+    def not_following(self) -> str:
+        """The ``not_following`` text.
+
+        Returns:
+            str: The localized text.
+        """
+        return self._get("not_following")
+
     def block_limit(self, limit: int) -> str:
         """The ``block_limit`` text with its placeholder filled.
 
