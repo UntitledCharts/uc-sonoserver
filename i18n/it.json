@@ -28,24 +28,126 @@
   ],
   "staff_pick": "Scelta dello staff",
   "staff_pick_desc": "Le scelte dello staff sono mappe che abbiamo esaminato e trovato sia divertenti che giocabili!",
+  "rated_charts": "Mappe Valutate",
+  "rated_charts_desc": "Scegli quali mappe vuoi visualizzare negli elenchi e nelle ricerche.\n\nNOTA: Livelli ti mostrerà sempre un grafico casuale dell'altro tipo per variare. Mostreremo un grafico classificato se l'opzione \"Non classificato\" è selezionata, altrimenti verrà visualizzato un grafico non classificato.",
+  "rated_unrated": "Non classificata",
+  "spotlight": "Spotlight",
+  "random_rated_chart": "Mappa di valutazione casuale",
+  "random_unrated_chart": "Mappa casuale non classificata",
+  "random_unrated_desc": "Mappa casuale non classificata, perché hai disattivato la classificazione.",
   "staff_pick_notice": "Non chiedere di essere aggiunto: questo avviene automaticamente. Al massimo, puoi chiedere una recensione.",
   "staff_pick_confirm": "Si prega di confermare che questa mappa è divertente, valutata accuratamente (intervallo +-1) e giocabile.",
   "staff_pick_add": "Aggiungi la scelta dello staff",
   "staff_pick_remove": "Rimuovi la scelta dello staff",
+  "spotlight_nominate": "Canditature Spotlight ({count}/{necessari})",
+  "spotlight_withdraw": "Ritira la candidatura per Spotlight ({count}/{necessari})",
+  "spotlight_removal_nominate": "Candidature Rimuovi Spotlight ({count}/{necessari})",
+  "spotlight_removal_withdraw": "Ritirare la candidatura per la rimozione di Spotlight ({count}/{necessari})",
+  "spotlight_force": "Forza Spotlight",
+  "spotlight_force_revoke": "Revoca Spotlight Forzata",
+  "undelete": "Annulla eliminazione",
+  "promoted": "Promosso",
+  "make_public": "Rendere pubblico",
+  "make_public_confirm_finished": "Confermo che questo grafico non è incompleto, non è un grafico in fase di elaborazione e non è un grafico di prova.",
+  "make_public_confirm_joke": "Confermo che non si tratta di una mappa impossibile o di uno scherzo, a meno che non sia una mappa dimostrativa vera e propria.",
+  "make_public_confirm_official": "Confermo che questa non è una mappa ufficiale di alcun gioco ritmico, a meno che non sia specificamente autorizzata dagli sviluppatori del gioco.",
+  "make_public_confirm_jacket": "Confermo che la giacca che ho caricato è la giacca ufficiale della canzone",
+  "make_public_confirm_title": "Confermo che il titolo della canzone che sto usando è il titolo ufficiale della canzone",
+  "make_public_confirm_bpm": "Confermo di utilizzare i BPM corretti per il mio grafico",
+  "make_public_confirm_desc": "Elimineremo i grafici pubblici che non rispettano questi criteri.",
+  "make_public_confirm_bpm_desc": "Elimineremo i grafici pubblici che non rispettano questi criteri.\n\nSe hai dubbi sui BPM, puoi trovare aiuto sul nostro server Discord.",
+  "make_public_confirm_required": "Prima di rendere pubblico questo grafico, si prega di verificare tutti i requisiti. Elimineremo i grafici pubblici che non rispettano questi criteri.",
+  "make_public_preview_required": "Si prega di caricare un'anteprima di questa mappa sul sito web prima di renderla pubblica.",
+  "make_public_force": "Pubblicare senza anteprima (personale)",
+  "make_public_chart_too_short": "La mappa ha una durata di soli {secondi} secondi. Il grafico deve avere una durata di almeno {min_secondi} secondi.",
+  "make_public_confirm_tags": "Assicurati che non ci siano tag o difficoltà nel titolo del brano: utilizza la funzione Tag e Tag personalizzati.",
+  "make_public_confirm_notice": "È presente un avviso da parte di un moderatore. Assicurati di averlo letto e di aver apportato le correzioni necessarie.",
+  "notice_option": "Avvisi",
+  "notice_not_public": "Non è necessario redigere un avviso quando si rende pubblico una mappa.",
+  "notice_option_desc": "Facoltativo. Devi revisionarlo prima di rendere la mappa disponibile di nuovo.",
+  "notice_option_placeholder": "Scrivi un avviso...",
+  "make_public_difficulty_required": "Prima di rendere pubblico questa mappa, si prega di selezionare un livello di difficoltà sul sito web.",
+  "custom_tags": "Etichette personalizzate",
+  "tags": {
+    "multi_finger": {
+      "name": "Si consiglia l'uso di più dita"
+    },
+    "fingers_3": {
+      "name": "3 dita"
+    },
+    "fingers_4": {
+      "name": "4 dita"
+    },
+    "fingers_5": {
+      "name": "5 dita"
+    },
+    "fingers_6_plus": {
+      "name": "6+ dita"
+    },
+    "showcase": {
+      "name": "Mappa in evidenza"
+    },
+    "stamina": {
+      "name": "Mappa della resistenza"
+    },
+    "long": {
+      "name": "Mappa a lungo termine"
+    },
+    "short": {
+      "name": "Mappa breve"
+    },
+    "dynamic_stages": {
+      "name": "Gioco Dinamico"
+    }
+  },
   "ban": "Banna Utente",
   "unban": "Unbanna Utente",
   "ban_confirm": "Si prega di confermare che questo utente stia violando le regole. Perderà l'accesso al server.",
   "ban_delete": "Elimina le sue mappe",
   "ban_delete_desc": "Elimina anche tutte le mappe che hanno caricato, insieme a tutti i loro file. Questa operazione è irreversibile.",
+  "report_desc": "Assicurati che la tua segnalazione sia accurata. Segnalazioni errate possono comportare il ban.",
+  "report_reason_placeholder": "Scegli un motivo",
+  "report_explanation": "Spiegazione",
+  "report_explanation_placeholder": "Descrivi il problema...",
+  "report_explanation_desc": "Spiegazioni o note facoltative da aggiungere.",
+  "report_replay_explanation_desc": "Per favore, spiegate cosa c'è che non va in questa riproduzione.",
+  "report_explanation_required": "Per favore, spiegate cosa c'è che non va in questa riproduzione.",
+  "report_too_many": "Hai già {limit} segnalazioni aperte. Attendi che lo staff le esamini. Se c'è qualcosa di urgente, apri un ticket sul nostro Discord.",
+  "report_reasons": {
+    "chart": {
+      "inappropriate": "Contenuti inappropriati",
+      "stolen": "Grafico rubato (fornire l'originale nella spiegazione)",
+      "official": "Contiene o è un grafico ufficiale",
+      "incomplete": "Grafico incompleto/in fase di lavorazione/di prova",
+      "wrong_bpm": "BPM errato",
+      "wrong_info": "Metadati errati",
+      "missing_tag": "Etichetta mancante (fornire nella spiegazione)"
+    },
+    "comment": {
+      "harassment": "Molestie",
+      "hate": "Incitamento all'odio/insulti",
+      "spam": "Spam/Pubblicità",
+      "inappropriate": "Contenuti inappropriati"
+    },
+    "resource": {
+      "inappropriate": "Contenuti inappropriati",
+      "stolen": "Rubato (fornire l'originale nella spiegazione)",
+      "broken": "Rotto"
+    }
+  },
   "sponsored": "Sponsorizzato",
   "sponsored_hide": "Sostienici su Patreon per nascondere gli sponsor!",
   "on": "On",
   "off": "Off",
+  "other": "Altro",
+  "resources_community": "Comunità",
   "find_in_playlists": "Puoi trovare i livelli che hai caricato nelle Playlist.",
   "time_ago": "{time_ago} fa",
   "time_ago_not_published": "{time_ago} fa (caricato, non pubblicato)",
   "notifications_plural": "Hai ricevuto {num} nuove notifiche!\nLeggile per proseguire sul server.",
   "notifications_singular": "Hai ricevuto {num} nuove notifiche!\nLeggile per proseguire sul server.",
+  "unread_notifications_plural": "Hai {num} notifiche non lette.",
+  "unread_notifications_singular": "Hai {num} notifiche non lette.",
   "uwu": "UwU >.<",
   "uwu_desc": "UwUify il tuo menu (SOLO EN/TR)",
   "slightly": "Leggermente",
@@ -75,7 +177,10 @@
     "MAX_LIKES": "Mi piace massimi",
     "MIN_COMMENTS": "Commenti minimi",
     "MAX_COMMENTS": "Commenti massimi",
+    "MUST_INCLUDE_TAGS": "Deve includere i tag",
+    "MUST_NOT_INCLUDE_TAGS": "Non devono essere inclusi i tag",
     "ENTER_TEXT": "Inserisci il testo",
+    "RATED_CHARTS_DESC": "Quali grafici visualizzare in base alla valutazione del personale. La scelta parte dalle impostazioni configurate in Configurazione.",
     "SORT_BY": "Ordina per",
     "SORT_BY_DESCRIPTION": "Ordina per opzioni.\nNota: il titolo è ordinato dalla A alla Z in ordine decrescente.",
     "DATE_CREATED": "Data di caricamento",
@@ -88,6 +193,10 @@
     "SORT_ORDER": "Ordine di ordinamento",
     "DESCENDING": "Decrescente",
     "ASCENDING": "Crescente",
+    "ONLY_FOLLOWING": "Solo i livelli degli account che seguo",
+    "OWNERSHIP": "Proprietà",
+    "OWNERSHIP_MINE": "Mio",
+    "OWNERSHIP_SHARED": "Condiviso con me",
     "VISIBILITY": "Visibilità",
     "VISIBILITY_ALL": "Tutto",
     "VISIBILITY_PUBLIC": "Pubblico",
@@ -117,8 +226,8 @@
     "UPLOADED": "Sfondo caricato dall'utente"
   },
   "playlist": {
-    "UPLOADED": "Le tue mappe caricate",
-    "UPLOADEDSUB": "Visualizza tutte le tue mappe caricate"
+    "UPLOADED": "Le tue mappe",
+    "UPLOADEDSUB": "Visualizza le tue mappe e quelle condivise con te."
   },
   "notification": {
     "NOTIFICATION": "Notifiche",
@@ -129,11 +238,177 @@
     "READ_STATUS": "Letto",
     "NOTIFICATION_DESC_UNREAD": "Puoi trovare tutte le notifiche e gli annunci passati cliccando su \"Altro\". Hai delle notifiche non lette che devono essere lette.",
     "NOTIFICATION_DESC": "Puoi trovare tutte le notifiche e gli annunci passati cliccando su \"Altro\". Al momento non hai notifiche non lette.",
+    "severity": {
+      "critical": "Critico",
+      "important": "Importante",
+      "moderate": "Moderato",
+      "informational": "Informativo"
+    },
     "templates": {
-      "CHART_VISIBILITY_CHANGED": "La visibilità del tuo grafico \"{chart_name}\" è stata aggiornata a {visibility_status}. Consulta le nostre politiche di caricamento per capire perché questa modifica è stata necessaria. Se modifichi il tuo grafico per renderlo conforme, puoi ripristinarlo su Pubblico. In caso contrario, mantienilo così com'è ora, altrimenti potremmo essere costretti a eliminarlo.",
-      "COMMENT_DELETED": "Il tuo commento è stato eliminato perché violava la nostra politica sui commenti. Assicurati che tutti i commenti rispettino le nostre linee guida della comunità.\n\n----------------------\nCOMMENTO:\n\n{comment_content}",
-      "CHART_DELETED": "La tua mappa \"{chart_name}\" è stata eliminata per violazione delle nostre regole di caricamento. Ti invitiamo a leggere attentamente le nostre linee guida per il caricamento di mappe per ulteriori informazioni.",
-      "LEADERBOARD_SCORE_DELETED": "Il tuo punteggio nella classifica \"{chart_name}\" è stato cancellato per violazione delle nostre regole. Ti preghiamo di leggere attentamente le nostre linee guida per ulteriori informazioni."
+      "account_banned": {
+        "title": "Account bloccato",
+        "body": "Il tuo account è stato bannato per aver violato le nostre regole.",
+        "deletion": "Tutti i contenuti sono stati nascosti e verranno eliminati a breve."
+      },
+      "chart_deleted": {
+        "title": "Mappa Eliminata",
+        "body": "Il tuo grafico \"{chart}\" è stato eliminato. Questo accade solitamente a causa della violazione delle nostre regole di caricamento. Consulta le nostre linee guida per il caricamento dei grafici per ulteriori informazioni."
+      },
+      "chart_visibility": {
+        "title": "La visibilità della mappa è stata modificata.",
+        "body": "La visibilità dellla tua mappa \"{chart}\" è stata aggiornata a {status}. Questo accade solitamente perché hai violato le nostre norme di caricamento, quindi rivedile per capire perché è stato necessario questo cambiamento. Se aggiorni il grafico per renderlo conforme, puoi riportarlo allo stato Pubblico."
+      },
+      "comment_deleted": {
+        "title": "Commento eliminato",
+        "body": "Il tuo commento è stato eliminato. Questo accade solitamente perché viola le nostre norme sui commenti.",
+        "chart": "Il commento è stato pubblicato sul grafico \"{chart}\".",
+        "comment": "----------------------\nCOMMENTO:\n\n{commento}"
+      },
+      "replay_deleted": {
+        "title": "Punteggio classifica eliminato",
+        "body": "Il tuo punteggio nella classifica \"{chart}\" è stato eliminato. Questo accade solitamente a causa della violazione delle nostre regole."
+      },
+      "chart_metadata": {
+        "title": "Dettagli del grafico modificati",
+        "body": "Il personale ha modificato i seguenti dettagli del tuo grafico \"{chart}\":\n{fields}\n\nQuesto potrebbe essere dovuto a una violazione delle nostre norme di caricamento, ma è più probabile che si tratti di piccole modifiche.",
+        "fields": {
+          "title": "Titolo",
+          "artists": "Artisti",
+          "charter": "Nome della Carta",
+          "rating": "Valutazione",
+          "difficulty": "Difficoltà",
+          "tags": "Etichette",
+          "custom_tags": "Etichette personalizzate",
+          "description": "Descrizione"
+        }
+      },
+      "staff_pick": {
+        "title": "Scelta dello staff",
+        "body": "Congratulazioni! La tua mappa \"{chart}\" è ora selezionato dallo staff."
+      },
+      "collaboration_invite": {
+        "title": "Invito alla collaborazione",
+        "body": "{inviter} ti ha invitato a collaborare su \"{chart}\". Puoi accettare o rifiutare l'invito qui o sul sito web.",
+        "expires": "Questo invito scade tra {1}."
+      },
+      "report_sent": {
+        "title": "Rapporto inviato",
+        "chart": "Grazie! La tua segnalazione sulla mappa \"{chart}\" verrà esaminata a breve.",
+        "comment": "Grazie! La tua segnalazione relativa al commento su \"{chart}\" verrà esaminata a breve.",
+        "replay": "Grazie! La tua segnalazione relativa alla riproduzione di \"{chart}\" verrà esaminata a breve.",
+        "resource": "Grazie! La tua segnalazione su \"{resource}\" verrà esaminata a breve."
+      },
+      "report_dismissed": {
+        "title": "Segnalazione respinta",
+        "chart": "Il nostro staff ha esaminato il tuo report sul grafico \"{chart}\" e non ha riscontrato alcun problema. Se desideri ulteriori informazioni, apri un ticket sul nostro server Discord.",
+        "comment": "Il nostro staff ha esaminato la tua segnalazione relativa a un commento su \"{chart}\" e non ha riscontrato alcun problema. Se desideri ulteriori informazioni, ti preghiamo di aprire un ticket sul nostro server Discord.",
+        "replay": "Il nostro staff ha esaminato la tua segnalazione relativa alla riproduzione di \"{chart}\" e non ha riscontrato alcun problema. Se desideri ulteriori informazioni, ti preghiamo di aprire un ticket sul nostro server Discord.",
+        "resource": "Il nostro staff ha esaminato la tua segnalazione relativa a \"{resource}\" e non ha riscontrato alcun problema. Se desideri ulteriori informazioni, apri un ticket sul nostro server Discord."
+      },
+      "report_resolved": {
+        "title": "Segnalazione risolta",
+        "chart": "Il personale ha esaminato la tua segnalazione sulla mappa \"{chart}\" e ha preso provvedimenti. Grazie per la segnalazione!",
+        "comment": "Il personale ha esaminato la tua segnalazione relativa a un commento su \"{chart}\" e ha preso provvedimenti. Grazie per la segnalazione!",
+        "replay": "Il personale ha esaminato la tua segnalazione relativa alla riproduzione della mappa \"{chart}\" e ha preso provvedimenti. Grazie per la segnalazione!",
+        "resource": "Il personale ha esaminato la tua segnalazione su \"{resource}\" e ha preso provvedimenti. Grazie per la segnalazione!"
+      },
+      "collaboration_accepted": {
+        "title": "Invito accettato",
+        "body": "{collaborator} ha accettato il tuo invito a collaborare su \"{chart}\"."
+      },
+      "collaboration_permissions": {
+        "title": "Autorizzazioni modificate",
+        "body": "Le tue autorizzazioni di collaborazione su \"{chart}\" sono cambiate. Ora puoi:\n{permissions}",
+        "permissions": {
+          "read": "Visualizza il grafico",
+          "edit.files": "Modifica file",
+          "edit.metadata": "Modifica dettagli",
+          "visibility": "Modifica la visibilità",
+          "credit": "Essere accreditato",
+          "manage": "Gestire i collaboratori"
+        }
+      },
+      "collaboration_removed": {
+        "title": "Rimosso dal grafico",
+        "body": "Non sei più un collaboratore su \"{chart}\"."
+      },
+      "ownership_offer": {
+        "title": "Offerta di proprietà",
+        "body": "{owner} ti ha offerto la proprietà di \"{chart}\". Puoi accettare o rifiutare l'offerta qui o sul sito web.",
+        "expires": "Questa offerta scade tra {1}."
+      },
+      "ownership_accepted": {
+        "title": "Trasferimento di proprietà",
+        "body": "{owner} ha accettato la tua offerta e ora possiede \"{chart}\"."
+      },
+      "chart_comment": {
+        "title": "Nuovo commento",
+        "body": "{actors} hanno commentato \"{chart}\".",
+        "body_more": "{actors} e {more} altri hanno commentato \"{chart}\".",
+        "body_one_more": "{actors} e un altro utente hanno commentato \"{chart}\".",
+        "latest": "Ultimo commento:\n\n{comment}"
+      },
+      "comment_reply": {
+        "title": "Nuova risposta",
+        "body": "{attori} hanno risposto al tuo commento su \"{grafico}\".",
+        "body_more": "{attori} e {altri} hanno risposto al tuo commento su \"{grafico}\".",
+        "body_one_more": "{attori} e un altro utente hanno risposto al tuo commento su \"{grafico}\".",
+        "latest": "Ultima risposta:\n\n{commento}"
+      },
+      "new_follower": {
+        "title": "Nuovo follower",
+        "body": "{gli attori} ti hanno seguito.",
+        "body_more": "{attori} e {altri} altri ti hanno seguito.",
+        "body_one_more": "{attori} e un'altra persona ti hanno seguito."
+      },
+      "followed_published": {
+        "title": "Nuovo grafico",
+        "body": "{owner} ha pubblicato un nuovo grafico: \"{chart}\"."
+      },
+      "followed_scheduled": {
+        "title": "Grafico in arrivo",
+        "body": "{owner} ha programmato un nuovo grafico: \"{chart}\".",
+        "when": "Sarà pubblicato in {1}."
+      },
+      "unknown": {
+        "title": "Notifica",
+        "body": "Questa notifica non è ancora visibile nel gioco. Controlla sul sito web."
+      }
+    }
+  },
+  "social": {
+    "FOLLOWERS": "Seguaci",
+    "BLOCKED": "Utenti bloccati",
+    "follow_counts": "Follower: {followers}\nSeguiti: {following}",
+    "subscribe_desc": "Ricevi una notifica quando {name} pubblica un nuovo grafico.",
+    "unsubscribe_desc": "Smetti di ricevere notifiche quando {name} pubblica un nuovo grafico.",
+    "block": "Blocca utente",
+    "unblock": "Sblocca utente",
+    "block_desc": "Non potrai visualizzare i loro grafici e loro non potranno commentare i tuoi grafici né rispondere ai tuoi commenti. I loro commenti saranno nascosti.",
+    "blocked_comment": "Commento di un utente che hai bloccato.",
+    "quote_deleted": "Commento eliminato",
+    "quote_blocked": "Commento di un utente che hai bloccato",
+    "go_to_quote": "Vai al commento originale",
+    "following_desc": "Nuovi grafici dagli account che segui.",
+    "collaborators": "Collaboratori: {nomi}",
+    "shared": "Condiviso",
+    "chart_notifications_desc": "Scegli quali notifiche desideri ricevere riguardo a questo grafico.",
+    "chart_notifications": {
+      "chart_comment": "Nuovi commenti",
+      "comment_reply": "Risposte ai miei commenti",
+      "collaboration_accepted": "Inviti di collaborazione accettati",
+      "collaboration_permissions": "Modifiche alle autorizzazioni dei collaboratori"
+    },
+    "errors": {
+      "comment_blocked": "Non puoi commentare i grafici di questo utente né rispondere ai suoi commenti perché ti ha bloccato.",
+      "follow_blocked": "Non puoi seguire questo utente.",
+      "follow_self": "Non puoi seguire te stesso.",
+      "follow_limit": "È possibile monitorare fino a {limit} account.",
+      "not_following": "Non stai seguendo questo utente.",
+      "block_self": "Non puoi auto-bloccarti.",
+      "block_limit": "È possibile bloccare fino a {limit} account.",
+      "invite_gone": "Questo invito è scaduto o ha già ricevuto risposta.",
+      "offer_gone": "Quest'offerta è scaduta o ha già ricevuto risposta."
     }
   }
 }
