@@ -39,10 +39,10 @@
   "staff_pick_confirm": "Si prega di confermare che questa mappa è divertente, valutata accuratamente (intervallo +-1) e giocabile.",
   "staff_pick_add": "Aggiungi la scelta dello staff",
   "staff_pick_remove": "Rimuovi la scelta dello staff",
-  "spotlight_nominate": "Canditature Spotlight ({count}/{necessari})",
-  "spotlight_withdraw": "Ritira la candidatura per Spotlight ({count}/{necessari})",
-  "spotlight_removal_nominate": "Candidature Rimuovi Spotlight ({count}/{necessari})",
-  "spotlight_removal_withdraw": "Ritirare la candidatura per la rimozione di Spotlight ({count}/{necessari})",
+  "spotlight_nominate": "Canditature Spotlight ({count}/{needed})",
+  "spotlight_withdraw": "Ritira la candidatura per Spotlight ({count}/{needed})",
+  "spotlight_removal_nominate": "Candidature Rimuovi Spotlight ({count}/{needed})",
+  "spotlight_removal_withdraw": "Ritirare la candidatura per la rimozione di Spotlight ({count}/{needed})",
   "spotlight_force": "Forza Spotlight",
   "spotlight_force_revoke": "Revoca Spotlight Forzata",
   "undelete": "Annulla eliminazione",
@@ -59,7 +59,7 @@
   "make_public_confirm_required": "Prima di rendere pubblico questo grafico, si prega di verificare tutti i requisiti. Elimineremo i grafici pubblici che non rispettano questi criteri.",
   "make_public_preview_required": "Si prega di caricare un'anteprima di questa mappa sul sito web prima di renderla pubblica.",
   "make_public_force": "Pubblicare senza anteprima (personale)",
-  "make_public_chart_too_short": "La mappa ha una durata di soli {secondi} secondi. Il grafico deve avere una durata di almeno {min_secondi} secondi.",
+  "make_public_chart_too_short": "La mappa ha una durata di soli {seconds} secondi. Il grafico deve avere una durata di almeno {min_seconds} secondi.",
   "make_public_confirm_tags": "Assicurati che non ci siano tag o difficoltà nel titolo del brano: utilizza la funzione Tag e Tag personalizzati.",
   "make_public_confirm_notice": "È presente un avviso da parte di un moderatore. Assicurati di averlo letto e di aver apportato le correzioni necessarie.",
   "notice_option": "Avvisi",
@@ -262,7 +262,7 @@
         "title": "Commento eliminato",
         "body": "Il tuo commento è stato eliminato. Questo accade solitamente perché viola le nostre norme sui commenti.",
         "chart": "Il commento è stato pubblicato sul grafico \"{chart}\".",
-        "comment": "----------------------\nCOMMENTO:\n\n{commento}"
+        "comment": "----------------------\nCOMMENTO:\n\n{comment}"
       },
       "replay_deleted": {
         "title": "Punteggio classifica eliminato",
@@ -350,10 +350,10 @@
       },
       "comment_reply": {
         "title": "Nuova risposta",
-        "body": "{attori} hanno risposto al tuo commento su \"{grafico}\".",
-        "body_more": "{attori} e {altri} hanno risposto al tuo commento su \"{grafico}\".",
-        "body_one_more": "{attori} e un altro utente hanno risposto al tuo commento su \"{grafico}\".",
-        "latest": "Ultima risposta:\n\n{commento}"
+        "body": "{actors} hanno risposto al tuo commento su \"{chart}\".",
+        "body_more": "{actors} e {more} hanno risposto al tuo commento su \"{chart}\".",
+        "body_one_more": "{actors} e un altro utente hanno risposto al tuo commento su \"{chart}\".",
+        "latest": "Ultima risposta:\n\n{comment}"
       },
       "new_follower": {
         "title": "Nuovo follower",
@@ -390,7 +390,7 @@
     "quote_blocked": "Commento di un utente che hai bloccato",
     "go_to_quote": "Vai al commento originale",
     "following_desc": "Nuovi grafici dagli account che segui.",
-    "collaborators": "Collaboratori: {nomi}",
+    "collaborators": "Collaboratori: {names}",
     "shared": "Condiviso",
     "chart_notifications_desc": "Scegli quali notifiche desideri ricevere riguardo a questo grafico.",
     "chart_notifications": {
